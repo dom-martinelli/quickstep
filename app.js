@@ -1,3 +1,5 @@
+import { upgrade, append } from "./sync.js";
+import { transfers } from "./transfer.js";
 import { generate, topics, quant, equal, parse, shuffle } from "./engine.js";
 import { lessons } from "./program.js";
 import { stats, select, variantFor, mastery, streak, day } from "./learning.js";
@@ -26,19 +28,34 @@ let db = {
   level: 0,
   s: null,
 };
-let volatile = false;
+let volatile = false,
+  stored = null;
 try {
-  Object.assign(db, JSON.parse(localStorage.getItem(key)));
+  stored = localStorage.getItem(key);
+  Object.assign(db, JSON.parse(stored));
 } catch {
   volatile = true;
 }
+const persist = (value) => {
+  if (localStorage.getItem(key) !== stored)
+    throw Error(
+      "Progress changed in another window. Reopen Quickstep before merging.",
+    );
+  const next = JSON.stringify(value);
+  localStorage.setItem(key, next);
+  stored = next;
+};
 const store = () => {
   try {
-    localStorage.setItem(key, JSON.stringify(db));
+    persist(db);
   } catch {
     volatile = true;
   }
 };
+if (!db.writer) {
+  await upgrade(db);
+  store();
+}
 let s = db.s,
   page = "practice",
   result = db.result || null;
@@ -95,7 +112,7 @@ function progress() {
   let h = db.history;
   return (
     header() +
-    `<main class="progress"><h1>Your progress</h1>
+    `<main class="progress"><div class="row syncTitle"><h1>Your progress</h1>${button("sync-home", "Sync", "filter")}</div>
    <div class="panel">${scoreStats(h)}
    <div class="metrics">${data("Best in a row", db.best)}${data("Sprint best", db.sprint ?? "—")}${data("Day streak", streak(db.days))}</div></div>
    <div class="sectionTitle row"><h2>Topic mastery</h2>${button("levels", "How it works", "link")}</div>
@@ -135,7 +152,7 @@ function settings() {
    <p>Optionally rate each answer before submitting.</p>
    <label class="row line">Questions per round<select id="length">${[5, 10, 20].map((n) => `<option ${n === (db.length || 10) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
    <p>Assessment always uses 10 questions. The sprint lasts two minutes.</p>
-   <h3>On this device</h3><p>Progress saves in this browser. Clearing website data removes it. For offline practice, open the HTTPS site in Safari, choose Share, then Add to Home Screen. Open it once online before going offline.</p>
+   ${button("sync-home", "Sync progress " + i("right"), "choice")}<h3>On this device</h3><p>Progress saves in this browser. Clearing website data removes it. For offline practice, open the HTTPS site in Safari, choose Share, then Add to Home Screen. Open it once online before going offline.</p>
    ${button("reset", "Reset progress", "link danger")}`,
   );
 }
@@ -344,15 +361,13 @@ function submit(value) {
     s.rows.push(row);
     if (mode === "assessment" || mode === "sprint")
       s.review.push({ q, value, ok });
-    db.history.push(row);
-    if (db.history.length > 3000) db.history.shift();
-    if (!db.days.includes(day())) db.days.push(day());
+    append(db, row);
     db.run = row.ok ? db.run + 1 : 0;
     if (db.run > db.best) {
       db.best = db.run;
       s.record = true;
     }
-    if (row.ok) db.xp += 10;
+
     if (mode === "code" && row.ok && q.level === db.level)
       db.level = Math.min(lessons.length - 1, db.level + 1);
     if (mode === "assessment" || mode === "sprint") {
@@ -436,7 +451,27 @@ function render(focus = false) {
       ?.scrollIntoView({ block: "nearest" });
   tick();
 }
+const sync = transfers({
+  modal,
+  info,
+  button,
+  press,
+  db: () => db,
+  commit: (before, after) => {
+    if (db !== before || s)
+      throw Error("Progress changed. Reopen Sync and try again.");
+    persist(after);
+    db = after;
+    page = "progress";
+    render();
+  },
+});
+window.addEventListener("storage", (e) => {
+  if ((e.key === key || e.key === null) && localStorage.getItem(key) !== stored)
+    location.reload();
+});
 document.addEventListener("change", (e) => {
+  if (!["ratings", "length"].includes(e.target.id)) return;
   if (e.target.id === "ratings") db.ratings = e.target.checked;
   if (e.target.id === "length") db.length = +e.target.value;
   store();
@@ -451,6 +486,7 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-a]");
   if (!btn) return;
   const [a, v] = btn.dataset.a.split(":");
+  if (a.startsWith("sync-")) return sync(a);
   if (a === "close") modal.close();
   if (a === "practice" || a === "progress") {
     page = a;

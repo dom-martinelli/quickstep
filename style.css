@@ -968,3 +968,51 @@ summary {
   font-size: 18px;
   margin: 10px 0;
 }
+.progress .syncTitle h1 {
+  font-size: clamp(23px, 5vw, 36px);
+}
+.syncPair {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.syncPair .primary,
+.syncPair .outline {
+  font-size: 14px;
+  padding: 10px 6px;
+  width: 100%;
+  margin: 0;
+  line-height: 1.25;
+}
+.syncPair .outline {
+  color: var(--green);
+  border: 2px solid var(--green);
+  border-radius: 14px;
+}
+#sendCode,
+dialog video:not([hidden]) {
+  display: block;
+  width: 100%;
+  max-height: 52dvh;
+  object-fit: contain;
+  margin: auto;
+}
+#sendCode {
+  image-rendering: pixelated;
+}
+dialog video {
+  background: #16392f;
+  border-radius: 15px;
+}
+#transfer-status:not(:empty),
+.notice {
+  border-radius: 12px;
+  background: #e1f7e9;
+  padding: 12px;
+  color: #13573c;
+  font-size: 14px;
+  margin: 12px 0;
+}
+dialog:has(#transfer-status) .link {
+  margin: auto;
+}

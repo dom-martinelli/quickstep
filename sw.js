@@ -1,9 +1,12 @@
 const prefix = "quickstep:" + self.registration.scope + ":";
-const version = prefix + "1";
+const version = prefix + "2";
 const assets = [
   "./",
   "./index.html",
   "./app.js",
+  "./sync.js",
+  "./transfer.js",
+  "./vendor/qr.js",
   "./style.css",
   "./engine.js",
   "./program.js",
@@ -18,7 +21,15 @@ const assets = [
   "./jakarta.woff2",
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(version).then((cache) => cache.addAll(assets))),
+  e.waitUntil(
+    caches
+      .open(version)
+      .then((cache) =>
+        cache.addAll(
+          assets.map((path) => new Request(path, { cache: "reload" })),
+        ),
+      ),
+  ),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(

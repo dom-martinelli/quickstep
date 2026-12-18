@@ -17,7 +17,7 @@ Open [the local site](http://127.0.0.1:8080/) in a browser. JavaScript modules r
 ## Deploy to GitHub Pages
 
 1. Unzip the site. Create a new empty repository on GitHub. Use a public repository for free Pages hosting if you are comfortable sharing the app source. Only the publisher needs a GitHub account.
-2. Upload the **contents** of the site folder at the root of the main branch. Keep index.html, app.webmanifest, sw.js, the scripts, CSS, icons, illustration, font and license together. No build step is needed.
+2. Upload the **contents** of the site folder at the root of the main branch. Keep index.html, app.webmanifest, sw.js, the scripts, vendor directory, CSS, icons, illustration, font and license together. No build step is needed.
 3. In the repository, go to **Settings → Pages → Deploy from a branch**. Select **main** and **/(root)** and save. Open the published HTTPS address once deployment finishes.
 4. In iPhone Safari, tap **Share → Add to Home Screen**. Enable **Open as Web App** if offered. Launch the icon online once so the service worker can save all assets. Close the app, enable airplane mode and reopen it to check the offline cache.
 5. When changing assets, increment the version in sw.js before deploying. Close existing tabs and reopen the site online to activate the updated cache.
@@ -35,6 +35,20 @@ All paths are relative so a project subdirectory works. Plain HTTP on a Wi-Fi IP
 - In Settings, change round length or enable optional confidence ratings. Rate before submitting. Tapping a choice submits it.
 - **Progress** shows recent accuracy, mean response times, mastery, records, errors and confidence. Mastery needs at least six attempts, at most one miss in the latest eight and three independent successes in that window. Adaptive Mixed prioritizes mastered topics after 15 other questions.
 
+## Sync between devices
+
+Open [Quickstep](https://dom-martinelli.github.io/quickstep/) once online on each device to get the latest offline assets. If Sync is missing, close all open Quickstep tabs and app windows and launch again online. Keep using the same installation on each device.
+
+1. Open **Progress → Sync** on both devices. You can also enter from Settings.
+2. Choose **Show QR code** on one and **Scan QR code** in Quickstep on the other. Allow camera access. Codes carry private data directly, so a standard Camera app won't open them. No camera frames leave the device.
+3. If codes cycle, scan until the preview appears. You can pause or advance manually and read a saved QR image instead of using the camera.
+4. Check the new answer and XP totals and choose **Merge progress**. If the receiver had its own answers, reverse the roles and send the newly merged copy back. Repeat whenever you want to sync.
+5. For larger histories, choose **Share file or AirDrop**. If direct file sharing is unavailable, use **Save backup file** and share the downloaded JSON via AirDrop from Files or Finder. On the receiving device save it, choose **Import backup file**, review, merge and send back if needed.
+
+This is manual and works offline after setup. Codes and backups are unencrypted. Share only with your own devices. Their checksum detects accidental corruption, not who sent the data. Backups contain completed answer statistics, error types, confidence, dates, timing, XP, programming level and records. Active rounds and preferences stay local. The scanner needs HTTPS or localhost and a current browser with compression streams.
+
+Each installation assigns its answers a random source ID and increasing sequence numbers. Each merge combines unique attempts and keeps the most recent 3,000 details. Lifetime XP comes from per-source totals, so repeated or stale imports cannot credit old answers again. Practice days are combined and best scores and unlocks are preserved. Pre-sync history only recorded dates. The upgrade preserves order within each old history, using a deterministic ID for identical copies. Separate pre-sync histories with different contents are treated as independent. Clearing progress on one device leaves other devices and backups intact.
+
 ## Storage and tests
 
 Progress, settings and the active round are stored in localStorage under quickstep-1. The latest 3,000 results feed statistics. Day streaks, XP and personal records persist separately. Clearing site data or resetting progress erases the saved data. Browsers, home-screen installations and different addresses can have separate histories. Choose a stable URL and installation before building a long-term record. Nothing is uploaded.
@@ -46,5 +60,7 @@ node --test
 ```
 
 Tests reconstruct answers from the displayed questions, check uniqueness and equivalent fractions, exercise the programming interpreter and verify mastery and review scheduling.
+
+The offline QR bundle in vendor/qr.js contains qrcode 1.5.4, dijkstrajs and jsQR 1.4.0. See vendor/licenses.txt for their licenses.
 
 The locally bundled Plus Jakarta Sans font is distributed under the SIL Open Font License in font-license.txt.
