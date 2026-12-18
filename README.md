@@ -1,0 +1,50 @@
+# Quickstep
+
+Independent practice for the Epic Systems Sphinx skills assessment. All questions and fictional language rules are original. The timing, difficulty and scoring are practice choices. This app does not estimate an official score.
+
+## Start on iPhone
+
+For a local preview on a Mac, double-click the companion **Start Quickstep.command** launcher, if supplied. Keep Terminal open and open the printed URL in Safari on the same trusted Wi-Fi network. This serves the static app files to devices on that network. Control-C stops it. A firewall or guest network may prevent access.
+
+For development, run the following inside the folder containing index.html and keep that terminal open.
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+Open [the local site](http://127.0.0.1:8080/) in a browser. JavaScript modules require a web server. Opening index.html directly from Files or Finder won't work.
+
+## Deploy to GitHub Pages
+
+1. Unzip the site. Create a new empty repository on GitHub. Use a public repository for free Pages hosting if you are comfortable sharing the app source. Only the publisher needs a GitHub account.
+2. Upload the **contents** of the site folder at the root of the main branch. Keep index.html, app.webmanifest, sw.js, the scripts, CSS, icons, illustration, font and license together. No build step is needed.
+3. In the repository, go to **Settings → Pages → Deploy from a branch**. Select **main** and **/(root)** and save. Open the published HTTPS address once deployment finishes.
+4. In iPhone Safari, tap **Share → Add to Home Screen**. Enable **Open as Web App** if offered. Launch the icon online once so the service worker can save all assets. Close the app, enable airplane mode and reopen it to check the offline cache.
+5. When changing assets, increment the version in sw.js before deploying. Close existing tabs and reopen the site online to activate the updated cache.
+
+All paths are relative so a project subdirectory works. Plain HTTP on a Wi-Fi IP is for online preview. Offline installation requires HTTPS or a localhost development origin.
+
+## Practice
+
+- Use **Adaptive** to switch to a single topic for Guided, Recognition or Mixed. Return it to Adaptive for automatic selection.
+- **Guided** checks a given value where relevant, the first method and individual calculations. A fully correct question earns 10 XP. A missed reading, method or calculation counts as comprehension, conceptual or arithmetic respectively. A question can have several error types. Isolated numerical misses on word problems and code stay unknown. These labels describe the step missed, not a diagnosis.
+- **Recognition** asks only for a first move. **Mixed** has no topic labels or hints. Recent errors, slower answers and low confidence increase selection weight. Extra weighting favors relative speed, sets, arithmetic and inverse proportions. Weighted averages occur less often. Programming has its own track.
+- **Arithmetic** gives immediate feedback. The **2-minute sprint** saves explanations for the end. Use a fraction such as 1/3 for repeating decimals. For fields showing a unit, enter only the number.
+- **Assessment** alternates five numeric entries with five multiple-choice questions. Choose 10 minutes or untimed. Review answers at the end. Timers continue while the app is in the background.
+- **Fictional programming** builds from operators to chaining, branching, loops and lists. Continue advances levels after correct answers. Choose an unlocked level for focused drills.
+- In Settings, change round length or enable optional confidence ratings. Rate before submitting. Tapping a choice submits it.
+- **Progress** shows recent accuracy, mean response times, mastery, records, errors and confidence. Mastery needs at least six attempts, at most one miss in the latest eight and three independent successes in that window. Adaptive Mixed prioritizes mastered topics after 15 other questions.
+
+## Storage and tests
+
+Progress, settings and the active round are stored in localStorage under quickstep-1. The latest 3,000 results feed statistics. Day streaks, XP and personal records persist separately. Clearing site data or resetting progress erases the saved data. Browsers, home-screen installations and different addresses can have separate histories. Choose a stable URL and installation before building a long-term record. Nothing is uploaded.
+
+Run the following with Node.js 22 or newer inside this directory. No dependency installation is needed.
+
+```sh
+node --test
+```
+
+Tests reconstruct answers from the displayed questions, check uniqueness and equivalent fractions, exercise the programming interpreter and verify mastery and review scheduling.
+
+The locally bundled Plus Jakarta Sans font is distributed under the SIL Open Font License in font-license.txt.
