@@ -1,10 +1,24 @@
+import {
+  pace,
+  live,
+  report,
+  performanceFor,
+  daily,
+  week,
+  roundReport,
+  fmt,
+} from "./pace.js";
+import { all, levels, queue, draw, clockModes } from "./round.js";
+import { extra } from "./reasoning.js";
+import { mount, padHTML } from "./pad.js";
 import { upgrade, append } from "./sync.js";
 import { transfers } from "./transfer.js";
-import { generate, topics, quant, equal, parse, shuffle } from "./engine.js";
+import { topics, equal, parse } from "./engine.js";
 import { lessons } from "./program.js";
-import { stats, select, variantFor, mastery, streak, day } from "./learning.js";
+import { stats, mastery, streak, day } from "./learning.js";
 import { icon as i } from "./icons.js";
 
+Object.assign(topics, extra);
 const modes = {
   guided: ["Guided", "Solve problems step by step."],
   recognition: ["Recognition", "Pick the right first move."],
@@ -12,6 +26,11 @@ const modes = {
   arithmetic: ["Arithmetic", "Sharpen your mental math."],
   assessment: ["Assessment", "Test yourself with or without a timer."],
   code: ["Fictional programming", "Learn a new set of coding rules."],
+  rapid: ["Rapid fire", "Two minutes of numbers and patterns."],
+  words: ["Verbal & logic", "Five minutes of focused reasoning."],
+  puzzles: ["Challenge", "Untimed advanced reasoning puzzles."],
+  numeric: ["Numeric only", "Solve without answer choices."],
+  mistakes: ["Review mistakes", "Retry missed questions."],
   sprint: ["2-minute sprint", ""],
 };
 const app = document.querySelector("#app"),
@@ -83,14 +102,15 @@ function home() {
     <div class="heroCopy"><div class="eyebrow">${i("bolt")} Quick challenge</div>
     <h1>2-minute sprint</h1><p>How many calculations can you solve?</p>
     <div class="actions">${press("start:sprint", i("play") + "Start sprint")}<span class="record">${i("trophy")}Best · ${db.sprint ?? "—"}</span></div></div></section>
-    <div class="sectionTitle row"><h2>Practice modes</h2>${button("focus", i("tune") + focusName() + i("down"), "filter")}</div>
+    ${daily(db)}<div class="sectionTitle row"><h2>Practice modes</h2>${button("focus", i("tune") + focusName() + i("down"), "filter")}</div>
+    <div class="difficulty">${levels.map((l, j) => button("difficulty:" + j, l, (db.difficulty ?? 1) === j ? "chosen" : "")).join("")}</div>
     <div class="cards">${Object.keys(modes)
-      .slice(0, 6)
+      .slice(0, -1)
       .map((m) =>
         button(
           "start:" + m,
           `
-    ${chip(m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${modes[m][1]}</small></span>${i("right")}`,
+    ${chip({ rapid: "arithmetic", words: "guided", puzzles: "recognition", numeric: "mixed", mistakes: "assessment" }[m] || m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${modes[m][1]}</small></span>${i("right")}`,
           "card",
         ),
       )
@@ -103,7 +123,8 @@ const scoreStats = (rows) => {
   return `<div class="metrics">${data("Correct", correct + " / " + count)}${data("Accuracy", count ? accuracy + "%" : "—")}${data("Avg. time", count ? seconds + "s" : "—")}</div>`;
 };
 const errors = {
-  comprehension: "Comprehension",
+  comprehension: "Misreading a given",
+  constraint: "Missed constraint",
   concept: "Conceptual",
   arithmetic: "Arithmetic",
   unknown: "Unknown",
@@ -113,45 +134,49 @@ function progress() {
   return (
     header() +
     `<main class="progress"><div class="row syncTitle"><h1>Your progress</h1>${button("sync-home", "Sync", "filter")}</div>
-   <div class="panel">${scoreStats(h)}
+   ${daily(db)}${week(db)}<div class="panel">${scoreStats(h)}
    <div class="metrics">${data("Best in a row", db.best)}${data("Sprint best", db.sprint ?? "—")}${data("Day streak", streak(db.days))}</div></div>
    <div class="sectionTitle row"><h2>Topic mastery</h2>${button("levels", "How it works", "link")}</div>
    <div class="panel">${Object.entries(topics)
      .map(([k, name]) => {
        let rows = h.filter((x) => x.topic === k),
          st = stats(rows),
-         level = mastery(rows);
+         level = mastery(rows),
+         wins = rows.filter((x) => x.ok && x.mode !== "mistakes" && x.ms > 0),
+         best = wins.length ? Math.min(...wins.map((x) => x.ms)) : null;
        return button(
          "topic:" + k,
-         `<span>${name}<small>${st.count ? `${st.correct} of ${st.count} correct · ${st.seconds}s average` : "No attempts yet"}</small></span><em class="${level}">${level}</em>${i("right")}`,
+         `<span>${name}<small>${st.count ? `${st.correct} of ${st.count} correct · ${st.seconds}s average` : "No attempts yet"}</small>${best === null ? "" : `<small class="quickBest">Fastest correct · ${fmt(best)}</small>`}</span><em class="${level}">${level}</em>${i("right")}`,
          "topic",
        );
      })
      .join("")}</div>
+   <h2>Scratchpad</h2><div class="panel">${[true, false].map((v) => "<h3>" + (v ? "Used" : "Not used") + "</h3>" + scoreStats(h.filter((x) => x.pad === v))).join("")}<small>Only answers recorded since scratchpad tracking began.</small></div>
    <h2>Errors</h2><div class="panel">${Object.entries(errors)
      .map(
        ([k, n]) =>
          `<div class="row line"><span>${n}</span><b>${h.filter((x) => x.errors.includes(k)).length}</b></div>`,
      )
      .join("")}
-   <p>Each question counts once per error type. Unclear causes stay unknown.</p></div>
+   <p>These labels describe missed guided steps or a directly contradicted clue. Other misses stay unknown. Each question counts once per type.</p></div>
    <h2>Confidence</h2><div class="panel">${["Low", "Medium", "High", "Unrated"]
      .map((n) => {
        let st = stats(h.filter((x) => (x.conf || "Unrated") === n));
        return `<div class="row line"><span>${n}</span><b>${st.count ? st.correct + " / " + st.count + " correct" : "—"}</b></div>`;
      })
      .join("")}</div>
-   <p>Based on up to 3,000 recent questions. Personal bests, days and XP are lifetime totals.</p></main>`
+   <p>Based on up to 3,000 recent questions. Fastest topic times include all levels and formats. Streak records, sprint records and XP are lifetime totals.</p></main>`
   );
 }
 function settings() {
   info(
     "Settings",
-    `<p>Independent practice for the Epic Sphinx skills assessment. Questions and timing are original practice material.</p>
+    `<p>Original general aptitude simulations for TSE practice. These are not verified Epic assessment questions.</p>
+   <label class="row line">Daily correct goal<select id="dailyGoal">${[5, 10, 15, 20, 30, 50].map((n) => `<option ${n === (db.dailyGoal || 10) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
    <label class="row line">Ask for confidence<input type="checkbox" id="ratings" ${db.ratings ? "checked" : ""}></label>
    <p>Optionally rate each answer before submitting.</p>
    <label class="row line">Questions per round<select id="length">${[5, 10, 20].map((n) => `<option ${n === (db.length || 10) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-   <p>Assessment always uses 10 questions. The sprint lasts two minutes.</p>
+   <p>Assessment uses 10 questions. Timed drills have fixed lengths. Recognition and arithmetic drills use the original math bank.</p>
    ${button("sync-home", "Sync progress " + i("right"), "choice")}<h3>On this device</h3><p>Progress saves in this browser. Clearing website data removes it. For offline practice, open the HTTPS site in Safari, choose Share, then Add to Home Screen. Open it once online before going offline.</p>
    ${button("reset", "Reset progress", "link danger")}`,
   );
@@ -159,8 +184,8 @@ function settings() {
 function chooseFocus() {
   info(
     "Practice focus",
-    `<p>Applies to Guided, Recognition and Mixed. Adaptive practice favors weaker topics and brings mastered skills back for review.</p>` +
-      ["auto", ...quant]
+    `<p>Mixed uses any selected topic. Guided, Recognition and Numeric use math topics. Challenge uses reasoning topics. Incompatible selections use adaptive practice. Adaptive practice favors weaker topics and brings mastered skills back for review.</p>` +
+      ["auto", ...all]
         .map((k) =>
           button(
             "set:" + k,
@@ -188,9 +213,16 @@ function codeMenu() {
 function begin(m, limit = 0, level = null) {
   modal.close();
   db.result = null;
+  const retry = m === "mistakes" ? queue(db).slice(0, db.length || 10) : null;
+  if (retry && !retry.length)
+    return info(
+      "Review mistakes",
+      "<p>No outstanding mistakes in recent practice.</p>",
+    );
   s = db.s = {
+    retry,
     mode: m,
-    n: m === "assessment" ? 10 : db.length || 10,
+    n: retry?.length || (m === "assessment" ? 10 : db.length || 10),
     level,
     deadline: limit ? Date.now() + limit * 1000 : null,
     limit,
@@ -204,42 +236,37 @@ function next() {
   const m = s.mode,
     focus = ["guided", "recognition", "mixed"].includes(m) ? db.focus : "auto";
   const history = db.history;
-  let topic =
-    m === "code"
-      ? "code"
-      : ["sprint", "arithmetic"].includes(m)
-        ? "math"
-        : select(history, focus, quant, m === "mixed");
-  if (m === "assessment" && s.rows.length === 0)
-    s.testOrder = shuffle(quant)
-      .filter((k) => k !== "weighted" || Math.random() < 0.35)
-      .slice(0, 10);
-  if (m === "assessment") topic = s.testOrder[s.rows.length];
   let q;
-  for (let j = 0; j < 12; j++) {
-    q = generate(
-      topic,
-      m === "assessment" ? undefined : variantFor(history, topic),
-      m === "assessment" && s.rows.length % 2 === 1,
-      s.level ?? db.level,
-    );
-    if (q.prompt !== s.q?.prompt || q.code) break;
+  for (let j = 0; j < 8; j++) {
+    q = draw(db, s);
+    if (m === "mistakes" || q.prompt !== s.q?.prompt || q.code || q.art) break;
   }
+  const topic = q.topic;
+  s.pad = null;
+  const toBeat =
+    m === "sprint" && db.sprint != null
+      ? db.sprint + 1 - stats(s.rows).correct
+      : 0;
+  const left = m === "assessment" ? s.n - s.rows.length : toBeat;
+  const budget =
+    left > 0 && s.deadline ? (s.deadline - Date.now()) / 1000 / left : Infinity;
+  s.plan = pace(history, q, m, budget);
   const due =
     focus === "auto" &&
     mastery(history.filter((x) => x.topic === topic)) === "Mastered" &&
     m === "mixed";
+  const style = m === "mistakes" ? q.retryMode : m;
   const parts =
-    m === "guided"
+    style === "guided"
       ? [q.reading, q.method, ...q.steps].filter(Boolean)
-      : m === "recognition"
+      : style === "recognition"
         ? [q.method]
         : [
             {
               answer: q.answer,
               unit: q.unit,
               options: q.options,
-              kind: topic === "math" ? "arithmetic" : "unknown",
+              kind: "unknown",
             },
           ];
   Object.assign(s, {
@@ -264,7 +291,7 @@ function table(q) {
 }
 function prompt(q) {
   return `${q.code ? `<div class="rules">${q.rules.map((r) => "<p>" + r + "</p>").join("")}</div><pre>${q.code}</pre>` : ""}
-   <h2 class="prompt ${q.topic === "math" ? "number" : ""}">${q.prompt}</h2>${table(q)}`;
+   <h2 class="prompt ${q.topic === "math" && q.prompt.length < 35 ? "number" : ""}">${q.prompt}</h2>${q.art || ""}${table(q)}`;
 }
 const answerText = (o) => o.answer + " " + (o.unit || "");
 const venn = (q) =>
@@ -277,11 +304,11 @@ ${q.venn.map((n, j) => `<text x="${67 + j * 53}" y="62" text-anchor="middle" fil
 const solution = (q) =>
   q.trace
     ? q.trace.join(" → ")
-    : q.steps.map((x) => x.expr + " = " + answerText(x)).join(" · ");
+    : (q.steps || []).map((x) => x.expr + " = " + answerText(x)).join(" · ");
 function practice() {
   const { q, parts, mode: m, step, feedback: f, rows, conf } = s,
     part = parts[step],
-    sprint = m === "sprint",
+    sprint = clockModes.includes(m),
     final = step === parts.length - 1;
   const num = rows.length + (f && final ? 0 : 1),
     done =
@@ -297,8 +324,12 @@ function practice() {
    <div class="row top">${button("end", i("close"), "square", "End round")}<b>${modes[m][0]}</b>
     ${s.limit ? `<b class="timer">${i("clock")}<span id="time"></span></b>` : `<b>${num} / ${s.n}</b>`}</div>
    <div class="track"><div style="width:${sprint ? 100 : (100 * done) / s.n}%"></div></div>
+   ${m === "sprint" && db.sprint != null ? `<div class="race">${stats(rows).correct > db.sprint ? "Ahead of your best!" : db.sprint + 1 - stats(rows).correct + " more correct to beat " + db.sprint}</div>` : ""}
+   ${s.previous ? `<div class="previous">${s.previous}</div>` : ""}
    <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
+   ${!f ? live(s.plan) : ""}
    ${prompt(q)}
+   ${!f ? padHTML : ""}
    ${parts.length > 1 ? `<div class="steps">Step ${step + 1} of ${parts.length}</div>` : ""}
    ${part.ask ? `<h3>${part.ask}</h3>` : ""}
    ${!f && part.expr && part.kind === "arithmetic" ? `<div class="calculation">${part.expr} = ?</div>` : ""}
@@ -314,7 +345,7 @@ function practice() {
    ${db.ratings && !f && final ? `<div class="ratings"><small>Confidence</small>${["Low", "Medium", "High"].map((x) => button("conf:" + x, x, conf === x ? "selected" : "")).join("")}</div>` : ""}
    ${
      part.options
-       ? `<div class="opts">${part.options.map((o, j) => button("option:" + j, `<span>${"ABCD"[j]}</span>${o}`, f ? (o === part.answer ? "yes" : o === f.value ? "no" : "") : "")).join("")}</div>`
+       ? `<div class="opts ${q.figures ? "figures" : q.mono ? "mono" : ""}">${part.options.map((o, j) => button("option:" + j, `<span>${"ABCD"[j]}</span>${q.figures?.["ABCD".indexOf(o)] || o}`, f ? (o === part.answer ? "yes" : o === f.value ? "no" : "") : "")).join("")}</div>`
        : f
          ? ""
          : `
@@ -324,9 +355,10 @@ function practice() {
     ${
       f
         ? `<div role="status" class="feedback ${f.ok ? "good" : "bad"}"><b>${f.ok ? i("check") + "Correct" + (final && !s.errors.length ? " · +10 XP" : "") : "Correct answer · " + answerText(part)}</b>
-      ${!f.ok ? `<p>Your answer was ${f.value}. ${part.kind !== "unknown" ? errors[part.kind] + " error." : ""}</p>` : ""}
+      ${!f.ok ? `<p>Your answer was ${f.value}. ${f.missed ? "Check this clue — " + f.missed : ""} ${part.kind !== "unknown" ? "Checked step · " + errors[part.kind] : ""}</p>` : ""}
       ${part.kind === "arithmetic" && part.expr ? "<p>" + part.expr + " = " + answerText(part) + "</p>" : ""}
-      ${final ? `<h4>${q.code ? "Execution" : "Mental shortcut"}</h4><p>${q.tip}</p>${m === "recognition" ? "" : `<div class="solution">${solution(q)}</div>${venn(q)}`}` : ""}</div>
+      ${final ? report(rows.at(-1)?.timing) : ""}
+      ${final ? `<h4>${q.code ? "Execution" : "Strategy"}</h4><p>${q.tip}</p>${m === "recognition" ? "" : `<div class="solution">${solution(q)}</div>${venn(q)}`}` : ""}</div>
       ${press("next", (!final ? "Next step" : rows.length >= s.n && !sprint ? "See results" : "Next question") + i("go"))}`
         : ""
     }
@@ -342,14 +374,20 @@ function submit(value) {
       "Enter a number or fraction, such as 3/4.";
     return;
   }
-  const ok =
-    part.kind === "concept" ? value === part.answer : equal(value, part.answer);
-  if (!ok && !s.errors.includes(part.kind)) s.errors.push(part.kind);
+  const ok = part.options ? value === part.answer : equal(value, part.answer);
+  const missed = q.violations?.[value]?.[0];
+  const category = missed ? "constraint" : part.kind;
+  if (!ok && !s.errors.includes(category)) s.errors.push(category);
   s.elapsed += Math.max(0, Date.now() - s.at);
-  s.feedback = { value, ok };
+  s.feedback = { value, ok, missed };
   if (final) {
     let row = {
       topic: q.topic,
+      seed: q.seed,
+      difficulty: q.difficulty,
+      mc: q.mc,
+      pad: !!s.pad?.used,
+      retryMode: q.retryMode,
       variant: q.variant,
       mode: s.due ? "review" : mode,
       ok: !s.errors.length,
@@ -358,9 +396,10 @@ function submit(value) {
       conf: s.conf,
       date: day(),
     };
-    s.rows.push(row);
-    if (mode === "assessment" || mode === "sprint")
-      s.review.push({ q, value, ok });
+    const timing = performanceFor(s.plan ?? pace(db.history, q, mode), row);
+    s.rows.push({ ...row, timing });
+    if (mode === "assessment" || clockModes.includes(mode))
+      s.review.push({ q, value, ok, timing });
     append(db, row);
     db.run = row.ok ? db.run + 1 : 0;
     if (db.run > db.best) {
@@ -370,8 +409,11 @@ function submit(value) {
 
     if (mode === "code" && row.ok && q.level === db.level)
       db.level = Math.min(lessons.length - 1, db.level + 1);
-    if (mode === "assessment" || mode === "sprint") {
-      if (mode === "assessment" && s.rows.length >= s.n) return finish();
+    if (clockModes.includes(mode)) {
+      s.previous =
+        report(timing, true) +
+        (ok ? "" : "Answer · " + answerText(part) + ". ") +
+        q.tip;
       return next();
     }
   }
@@ -393,13 +435,13 @@ function finish() {
 function summary() {
   const { rows, mode, review, record, sprintRecord } = result;
   const { correct } = stats(rows);
-  return `<main class="session"><div class="panel summary">${i("trophy")}<h1>${mode === "sprint" ? correct + " correct" : mode === "assessment" ? correct + " / 10 correct" : "Round complete"}</h1>
+  return `<main class="session"><div class="panel summary">${i("trophy")}<h1>${clockModes.includes(mode) ? correct + " correct" : mode === "assessment" ? correct + " / 10 correct" : "Round complete"}</h1>
     <p>${sprintRecord ? "New sprint record! " : record ? "New answer streak! " : ""}+${correct * 10} XP</p>
-    ${scoreStats(rows)}
-    ${mode === "assessment" && rows.length < 10 ? "<p>Time up · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
+    ${scoreStats(rows)}${roundReport(rows)}${daily(db)}
+    ${mode === "assessment" && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
     ${press("start:" + mode, "Practice again " + i("go"))}${button("practice", "Back to practice", "link")}
     </div>
-    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
+    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
    </main>`;
 }
 function expired() {
@@ -410,12 +452,22 @@ function expired() {
   return false;
 }
 function tick() {
+  if (s?.plan && !s.feedback) {
+    const el = document.querySelector("#elapsed");
+    if (el) {
+      const seconds = Math.max(0, (s.elapsed + Date.now() - s.at) / 1000);
+      el.textContent = Math.floor(seconds) + "s";
+      const fill = document.querySelector("#pFill");
+      fill.style.width = Math.min(100, (seconds * 100) / s.plan.target) + "%";
+      fill.classList.toggle("over", seconds > s.plan.target);
+    }
+  }
   if (!s?.deadline || expired()) return;
   const ms = s.deadline - Date.now(),
     t = Math.ceil(ms / 1000);
   document.querySelector("#time").textContent =
     Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
-  if (s.mode === "sprint")
+  if (clockModes.includes(s.mode))
     document.querySelector(".track div").style.width =
       (100 * ms) / (1000 * s.limit) + "%";
 }
@@ -432,6 +484,7 @@ function render(focus = false) {
           ? home()
           : progress());
   window.scrollTo(0, 0);
+  if (s) mount(s, store);
   const input = document.querySelector("#answer");
   if (input) {
     input.value = s.draft || "";
@@ -471,7 +524,11 @@ window.addEventListener("storage", (e) => {
     location.reload();
 });
 document.addEventListener("change", (e) => {
-  if (!["ratings", "length"].includes(e.target.id)) return;
+  if (!["ratings", "length", "dailyGoal"].includes(e.target.id)) return;
+  if (e.target.id === "dailyGoal") {
+    db.dailyGoal = +e.target.value;
+    render();
+  }
   if (e.target.id === "ratings") db.ratings = e.target.checked;
   if (e.target.id === "length") db.length = +e.target.value;
   store();
@@ -498,7 +555,7 @@ document.addEventListener("click", (e) => {
   if (a === "levels")
     info(
       "Mastery levels",
-      "<p>Start at New. Your first attempt moves you to Learning. Get three right in your last eight to reach Building.</p><p>Mastered takes at least six attempts, at most one miss in the last eight and three correct without guidance in that window. After 15 other questions, Adaptive Mixed practice brings the topic back without hints.</p><p>Each fully correct question earns 10 XP. Answer every day to extend your day streak.</p>",
+      "<p>Untimed practice pauses the question clock when you switch apps. Timing goals are practice estimates, not Epic standards. Your average uses up to 10 previous correct answers on this topic at this level and in the same format. Retries are excluded. After three correct answers the goal adapts to your average, aiming 5% faster after a clean recent run. Timed assessments also cap it by time remaining per question.</p><p>Start at New. Your first attempt moves you to Learning. Get three right in your last eight to reach Building.</p><p>Mastered takes at least six attempts, at most one miss in the last eight and three correct without guidance in that window. After 15 other questions, Adaptive Mixed practice brings the topic back without hints.</p><p>Each fully correct question earns 10 XP. Answer every day to extend your day streak.</p>",
     );
   if (a === "focus") chooseFocus();
   if (a === "set") {
@@ -533,16 +590,21 @@ document.addEventListener("click", (e) => {
     } catch {}
     location.reload();
   }
+  if (a === "difficulty") {
+    db.difficulty = +v;
+    store();
+    render();
+  }
   if (a === "start") {
     if (v === "assessment")
       return info(
         "Assessment",
-        "<p>10 unlabeled questions, alternating numeric answers and multiple choice. Review your answers at the end.</p>" +
+        "<p>10 unlabeled math and reasoning questions. Check each strategy as you go. The timer includes reading feedback.</p>" +
           press("begin:timed", i("clock") + "Timed · 10 min") +
           button("begin:assessment", "Untimed", "choice"),
       );
     if (v === "code") return codeMenu();
-    begin(v, v === "sprint" ? 120 : 0);
+    begin(v, v === "words" ? 300 : clockModes.includes(v) ? 120 : 0);
   }
   if (a === "begin") v === "timed" ? begin("assessment", 600) : begin(v);
   if (a === "lesson") begin("code", 0, +v);
@@ -583,7 +645,21 @@ document.addEventListener("click", (e) => {
   }
 });
 setInterval(tick, 250);
-document.addEventListener("visibilitychange", tick);
+function handleVisibility() {
+  if (s && !s.deadline && !s.feedback) {
+    if (document.hidden && !s.pausedAt) {
+      s.pausedAt = Date.now();
+      store();
+    } else if (!document.hidden && s.pausedAt) {
+      s.at += Math.max(0, Date.now() - s.pausedAt);
+      delete s.pausedAt;
+      store();
+    }
+  }
+  tick();
+}
+document.addEventListener("visibilitychange", handleVisibility);
+window.addEventListener("pageshow", handleVisibility);
 render();
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

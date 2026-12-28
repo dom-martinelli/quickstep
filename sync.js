@@ -13,6 +13,15 @@ const categories = [
   "data",
   "weighted",
   "code",
+  "series",
+  "deduction",
+  "constraints",
+  "riddle",
+  "visual",
+  "verbal",
+  "interpret",
+  "perception",
+  "algorithm",
 ];
 const modes = [
   "guided",
@@ -23,9 +32,20 @@ const modes = [
   "code",
   "sprint",
   "review",
+  "rapid",
+  "words",
+  "puzzles",
+  "numeric",
+  "mistakes",
 ];
 const confidence = ["", "Low", "Medium", "High"];
-const kinds = ["comprehension", "concept", "arithmetic", "unknown"];
+const kinds = [
+  "comprehension",
+  "concept",
+  "arithmetic",
+  "unknown",
+  "constraint",
+];
 const MAX = 3000;
 const encoder = new TextEncoder();
 const hex = (bytes) =>
@@ -108,6 +128,15 @@ function compact(r, source, day) {
     mask(r),
     r.ms,
     confidence.indexOf(r.conf),
+    ...(r.seed === undefined
+      ? []
+      : [
+          r.seed,
+          r.difficulty,
+          +r.pad,
+          +r.mc,
+          modes.indexOf(r.retryMode ?? r.mode),
+        ]),
   ];
 }
 export function snapshot(db) {
@@ -142,7 +171,7 @@ function unpack(data) {
   );
   days.forEach(midnight);
   check(
-    int(best, 1e9) && (sprint === null || int(sprint, 1e6)) && int(level, 4),
+    int(best, 1e9) && (sprint === null || int(sprint, 1e6)) && int(level, 8),
   );
   const counts = {},
     seen = new Set(),
@@ -161,7 +190,7 @@ function unpack(data) {
     stats[k] = [0, 0];
   }
   const history = rows.map((item) => {
-    check(Array.isArray(item) && item.length === 10);
+    check(Array.isArray(item) && [10, 15].includes(item.length));
     const [src, seq, at, d, t, v, m, e, ms, f] = item;
     check(
       int(src, totals.length - 1) &&
@@ -176,10 +205,24 @@ function unpack(data) {
     check(
       int(at, 8640000000000000) &&
         int(ms, Number.MAX_SAFE_INTEGER) &&
-        int(e, 15) &&
+        int(e, 31) &&
         int(f, 3) &&
-        (v === -1 || int(v, 3)),
+        (v === -1 || int(v, 8)),
     );
+    if (item.length === 15) {
+      const maxVariant = [
+        2, 2, 3, 2, 2, 3, 2, 2, 2, 2, 2, 8, 3, 3, 3, 5, 3, 3, 2, 3, 2,
+      ][t];
+      check(int(v, maxVariant));
+    }
+    if (item.length === 15)
+      check(
+        int(item[10], 4294967295) &&
+          int(item[11], 2) &&
+          int(item[12], 1) &&
+          int(item[13], 1) &&
+          int(item[14], modes.length - 1),
+      );
     const ok = e === 0;
     stats[source][+ok]++;
     return {
@@ -194,6 +237,15 @@ function unpack(data) {
       errors: kinds.filter((_, j) => e & (1 << j)),
       ms,
       conf: confidence[f],
+      ...(item.length === 15
+        ? {
+            seed: item[10],
+            difficulty: item[11],
+            pad: !!item[12],
+            mc: !!item[13],
+            retryMode: modes[item[14]],
+          }
+        : {}),
     };
   });
   for (const [k, n, c] of totals)

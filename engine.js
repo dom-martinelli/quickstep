@@ -1,3 +1,4 @@
+import { advanced } from "./advanced.js";
 import { program } from "./program.js";
 export const topics = {
   speed: "Relative speed",
@@ -14,7 +15,7 @@ export const topics = {
   code: "Fictional programming",
 };
 export const quant = Object.keys(topics).slice(0, -1);
-const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+const r = (a, b) => a + Math.floor(random() * (b - a + 1)),
   p = (xs) => xs[r(0, xs.length - 1)];
 export function shuffle(xs) {
   const a = xs.slice();
@@ -688,9 +689,32 @@ const builders = {
     );
   },
 };
-export function generate(topic, variant, mc = false, level = 0) {
+export function generate(
+  topic,
+  variant,
+  mc = false,
+  level = 0,
+  difficulty = 1,
+) {
   if (topic === "code") return validate({ ...program(level, r, p), topic });
-  const v = variant ?? r(0, ["math", "work"].includes(topic) ? 3 : 2);
+  if (difficulty === 2) {
+    const q = { ...advanced(topic, r), topic, variant: 0 };
+    q.steps.forEach(validate);
+    if (mc) q.options = options(q.answer, topic === "prob");
+    return validate(q);
+  }
+  const v =
+    variant ??
+    r(
+      0,
+      difficulty === 0
+        ? topic === "math"
+          ? 1
+          : 0
+        : ["math", "work"].includes(topic)
+          ? 3
+          : 2,
+    );
   const q = { ...builders[topic](v), topic, variant: v };
   if (topic === "sets") {
     const [a, b, c, d] = q.prompt.match(/\d+/g).map(Number);
@@ -700,4 +724,15 @@ export function generate(topic, variant, mc = false, level = 0) {
   for (const s of q.steps) validate(s);
   if (mc) q.options = options(q.answer, topic === "prob");
   return validate(q);
+}
+export let random = Math.random;
+export function seeded(seed, fn) {
+  const old = random;
+  random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  try {
+    return fn();
+  } finally {
+    random = old;
+  }
 }

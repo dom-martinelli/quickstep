@@ -1016,3 +1016,285 @@ dialog video {
 dialog:has(#transfer-status) .link {
   margin: auto;
 }
+.difficulty {
+  display: flex;
+  background: #e8eee7;
+  border-radius: 14px;
+  margin: 0 0 18px;
+  padding: 4px;
+}
+.difficulty button {
+  flex: 1;
+  padding: 10px 0;
+  font-size: 14px;
+  border-radius: 11px;
+}
+.chosen {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 1px 4px #18272020;
+}
+.previous,
+#pad {
+  background: #eff6f0;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+#pad summary {
+  color: var(--green);
+  padding: 4px;
+}
+#pad textarea,
+#cells input {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  border: 1px solid #bbccc3;
+  padding: 5px;
+  background: white;
+}
+#cells,
+.tiles,
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#pad canvas {
+  width: 100%;
+  touch-action: none;
+  background: white;
+  margin-top: 8px;
+  border: 1px dashed #96b0a4;
+}
+.tiles,
+.figures {
+  gap: 5px;
+}
+.tiles div {
+  background: #eef5f1;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+}
+.tiles svg,
+.figures svg,
+.chart {
+  width: 100%;
+  height: auto;
+  max-height: 105px;
+}
+.figures {
+  grid-template-columns: 1fr 1fr;
+}
+.figures button {
+  min-width: 0;
+}
+.figures svg {
+  max-width: 74%;
+  stroke: none;
+}
+.mono button {
+  font: 600 17px monospace;
+}
+.prompt {
+  overflow-wrap: anywhere;
+}
+.daily,
+.pace,
+.recap,
+.split {
+  font-variant-numeric: tabular-nums;
+}
+.daily {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  padding: 15px 20px;
+  margin-top: 18px;
+  text-align: left;
+}
+.daily + .sectionTitle {
+  margin-top: 24px;
+}
+.daily b,
+.pTop,
+.split strong {
+  font-weight: 800;
+}
+.daily svg,
+.split svg,
+.recap svg,
+.pTop svg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}
+.streakGoal {
+  text-align: right;
+  margin-left: auto;
+}
+.ring {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: conic-gradient(#0a9565 var(--done), #e3ede7 0);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--green);
+}
+.ring svg {
+  background: white;
+  border-radius: 50%;
+  padding: 7px;
+  width: 34px;
+  height: 34px;
+}
+.week {
+  display: grid;
+  align-items: end;
+  text-align: center;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.week > div > div {
+  background: #79ceb0;
+  max-width: 34px;
+  border-radius: 6px;
+  margin: 5px auto;
+}
+.week > div:last-child > div {
+  background: #087653;
+}
+.quickBest,
+.recap b {
+  color: var(--green);
+}
+.pace {
+  margin: 10px 0 14px;
+}
+.pTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #30574a;
+  font-size: 14px;
+}
+.pRail {
+  height: 7px;
+  background: #deebe5;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.pRail > div {
+  background: #139360;
+  height: 100%;
+  border-radius: 8px;
+  transition: width 0.24s linear;
+}
+.pRail .over {
+  background: #df9628;
+}
+.split,
+.recap {
+  padding: 12px;
+  background: white;
+  border-radius: 13px;
+  color: var(--ink);
+  margin: 14px 0;
+  text-align: left;
+}
+.split small,
+.pace small,
+.daily small {
+  font-size: 13px;
+}
+.pBar {
+  display: grid;
+  grid-template-columns: 68px 1fr 65px;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.pBar b {
+  text-align: right;
+}
+.pBar .average {
+  background: #8465bc;
+}
+.pBar .goal {
+  background: #db9026;
+}
+.split strong {
+  display: block;
+  font-size: 16px;
+  margin: 0 0 4px;
+  color: var(--green);
+}
+.recap {
+  background: #f1f8f3;
+}
+.race {
+  text-align: center;
+  font-size: 14px;
+  color: var(--green);
+  font-weight: 700;
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .daily {
+    font-size: 14px;
+    gap: 8px;
+    padding: 12px 10px;
+  }
+  .daily small,
+  .week small,
+  .split small,
+  .pace small {
+    font-size: 12px;
+  }
+  .ring {
+    width: 36px;
+    height: 36px;
+  }
+  .ring svg {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+  }
+  .summary .daily {
+    font-size: 12px;
+  }
+  .summary .ring {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .daily {
+    font-size: 12px;
+  }
+  .daily small {
+    font-size: 11px;
+  }
+  .pBar {
+    grid-template-columns: 60px 1fr 60px;
+  }
+  .split {
+    padding: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pRail > div {
+    transition: none;
+  }
+}

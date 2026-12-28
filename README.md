@@ -64,3 +64,21 @@ Tests reconstruct answers from the displayed questions, check uniqueness and equ
 The offline QR bundle in vendor/qr.js contains qrcode 1.5.4, dijkstrajs and jsQR 1.4.0. See vendor/licenses.txt for their licenses.
 
 The locally bundled Plus Jakarta Sans font is distributed under the SIL Open Font License in font-license.txt.
+
+## Expanded practice
+
+These exercises are original general aptitude simulations. They are not verified proprietary Epic questions.
+
+Choose **Foundation**, **Standard** or **Advanced** on Practice. Guided and Numeric only use math. Recognition and speed drills retain the original short calculations. Mixed uses the selected topic, or Adaptive to combine math and reasoning. Assessment draws five math and five reasoning questions and includes time spent reading feedback when timed. The verbal and logic sprint runs five minutes. Rapid fire runs two minutes. Sprints advance automatically and show a strategy above the next question. Challenge uses advanced reasoning without a clock. Fictional programming unlocks nine lessons.
+
+**Review mistakes** reconstructs recent misses from saved generation seeds. A successful retry clears that item. For questions saved before this version, only the topic and sometimes the variant are available, so practice uses a related replacement. Guided errors describe which step failed. A direct contradiction of an individual clue is tracked separately. Other wrong final answers are unknown.
+
+**Scratchpad** opens a notes field, a 4 by 3 table and a drawing area. Notes remain local during the question. Progress compares accuracy and time with and without actual editing or drawing. Transfers include the usage flag and replay metadata but exclude the notes, table and drawings. Update both devices before exchanging new backups. Old backups remain readable.
+
+The reasoning bank checks truth assignments and enumerates permutations for deduction and placement puzzles. Visual patterns are rendered locally as SVG. Algorithm construction uses line ordering. Run the automated tests with Node as described above.
+
+## Pace and goals
+
+Each question shows elapsed time and a suggested target for the whole question. Initial targets are practice estimates. After three correct comparable answers the goal follows the mean of up to ten correct times, with a 5% stretch after a clean recent run. Times are compared by topic, difficulty and format. Older attempts without a difficulty are treated as Standard. The 10-question timed assessment and arithmetic sprint can lower that target to fit the available time. A target is a suggestion and never ends a question.
+
+Only correct answers set speed records. Mistake retries are excluded from the speed baseline and records. Switching apps pauses untimed question timing. Timed rounds continue. Progress includes seven days of correct answers and best topic times across formats. Pace comparisons and activity use the latest 3,000 attempts. Change the daily correct-answer goal in Settings. This preference stays on the device.
