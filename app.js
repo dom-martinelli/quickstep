@@ -9,7 +9,15 @@ import {
   roundReport,
   fmt,
 } from "./pace.js";
-import { all, levels, queue, draw, clockModes } from "./round.js";
+import {
+  all,
+  levels,
+  queue,
+  draw,
+  similar,
+  problemKey,
+  clockModes,
+} from "./round.js";
 import { extra } from "./reasoning.js";
 import { mount, padHTML } from "./pad.js";
 import { upgrade, append } from "./sync.js";
@@ -81,8 +89,9 @@ let s = db.s,
   result = db.result || null;
 const button = (a, content, cls = "", label = "") =>
   `<button type="button" data-a="${a}" class="${cls}" ${label ? 'aria-label="' + label + '"' : ""}>${content}</button>`;
-const visualize = (id = "current") =>
-  button("explain:" + id, i("recognition") + "Show me visually", "vopen");
+const actions = (id = "current") =>
+  button("explain:" + id, i("recognition") + "Show me visually", "vopen") +
+  button("similar:" + id, i("mixed") + "Give me another like this", "similar");
 const press = (a, txt) => button(a, txt, "primary");
 const close = button("close", i("close"), "square", "Close");
 const info = (title, body) => {
@@ -235,14 +244,55 @@ function begin(m, limit = 0, level = null) {
   };
   next();
 }
-function next() {
+function practiceSimilar(source, id) {
+  const drill = s?.drill ?? {
+    origin: s,
+    started: Date.now(),
+    id,
+    recent: [],
+    count: 0,
+    correct: 0,
+  };
+  const q = similar(source, drill.recent);
+  if (!q)
+    return info(
+      "Try again",
+      "<p>Couldn't find a fresh example. Tap again to retry.</p>",
+    );
+  drill.recent = [...drill.recent.slice(-4), problemKey(source)];
+  const mode =
+    !modes[q.retryMode] ||
+    clockModes.includes(q.retryMode) ||
+    q.retryMode === "assessment"
+      ? "mixed"
+      : q.retryMode;
+  s = db.s = { drill, mode, rows: [], review: [], n: 1 };
+  next(q);
+}
+function resumeRound() {
+  const { origin, started, id } = s.drill;
+  s = db.s = origin;
+  if (s && !s.feedback) s.at += Date.now() - started;
+  store();
+  render();
+  if (!s && result) {
+    const item = document.querySelectorAll("details.panel")[+id];
+    if (item) {
+      item.open = true;
+      item.scrollIntoView();
+    }
+  }
+}
+function next(q) {
   const m = s.mode,
     focus = ["guided", "recognition", "mixed"].includes(m) ? db.focus : "auto";
   const history = db.history;
-  let q;
-  for (let j = 0; j < 8; j++) {
-    q = draw(db, s);
-    if (m === "mistakes" || q.prompt !== s.q?.prompt || q.code || q.art) break;
+  if (!q) {
+    for (let j = 0; j < 8; j++) {
+      q = draw(db, s);
+      if (m === "mistakes" || q.prompt !== s.q?.prompt || q.code || q.art)
+        break;
+    }
   }
   const topic = q.topic;
   s.pad = null;
@@ -255,6 +305,7 @@ function next() {
     left > 0 && s.deadline ? (s.deadline - Date.now()) / 1000 / left : Infinity;
   s.plan = pace(history, q, m, budget);
   const due =
+    !s.drill &&
     focus === "auto" &&
     mastery(history.filter((x) => x.topic === topic)) === "Mastered" &&
     m === "mixed";
@@ -323,12 +374,18 @@ function practice() {
       : m === "assessment"
         ? "Assessment"
         : modes[m][0];
+  const back = s.drill?.origin ? "Back to round" : "Back to results";
   return `<main class="session">
-   <div class="row top">${button("end", i("close"), "square", "End round")}<b>${modes[m][0]}</b>
+   ${
+     s.drill
+       ? `<div class="row top">${button("resume", i("back") + back, "link")}<b>Extra practice</b></div>
+   <div class="row"><small>${s.drill.correct} of ${s.drill.count} correct · Separate from round score</small>${s.drill.origin?.deadline ? '<b class="timer">Round <span id="time"></span></b>' : ""}</div>`
+       : `<div class="row top">${button("end", i("close"), "square", "End round")}<b>${modes[m][0]}</b>
     ${s.limit ? `<b class="timer">${i("clock")}<span id="time"></span></b>` : `<b>${num} / ${s.n}</b>`}</div>
-   <div class="track"><div style="width:${sprint ? 100 : (100 * done) / s.n}%"></div></div>
+   <div class="track"><div style="width:${sprint ? 100 : (100 * done) / s.n}%"></div></div>`
+   }
    ${m === "sprint" && db.sprint != null ? `<div class="race">${stats(rows).correct > db.sprint ? "Ahead of your best!" : db.sprint + 1 - stats(rows).correct + " more correct to beat " + db.sprint}</div>` : ""}
-   ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? visualize("previous") : ""}</div>` : ""}
+   ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? actions("previous") : ""}</div>` : ""}
    <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
    ${!f ? live(s.plan) : ""}
    ${prompt(q)}
@@ -360,9 +417,9 @@ function practice() {
         ? `<div role="status" class="feedback ${f.ok ? "good" : "bad"}"><b>${f.ok ? i("check") + "Correct" + (final && !s.errors.length ? " · +10 XP" : "") : "Correct answer · " + answerText(part)}</b>
       ${!f.ok ? `<p>Your answer was ${f.value}. ${f.missed ? "Check this clue — " + f.missed : ""} ${part.kind !== "unknown" ? "Checked step · " + errors[part.kind] : ""}</p>` : ""}
       ${part.kind === "arithmetic" && part.expr ? "<p>" + part.expr + " = " + answerText(part) + "</p>" : ""}
-      ${final ? visualize() + report(rows.at(-1)?.timing) : ""}
+      ${final ? actions() + report(rows.at(-1)?.timing) : ""}
       ${final ? `<h4>${q.code ? "Execution" : "Strategy"}</h4><p>${q.tip}</p>${m === "recognition" ? "" : `<div class="solution">${solution(q)}</div>${venn(q)}`}` : ""}</div>
-      ${press("next", (!final ? "Next step" : rows.length >= s.n && !sprint ? "See results" : "Next question") + i("go"))}`
+      ${press("next", (!final ? "Next step" : s.drill ? back : rows.length >= s.n && !sprint ? "See results" : "Next question") + i("go"))}`
         : ""
     }
     </section></main>`;
@@ -401,7 +458,10 @@ function submit(value) {
     };
     const timing = performanceFor(s.plan ?? pace(db.history, q, mode), row);
     s.rows.push({ ...row, timing });
-    if (mode === "assessment" || clockModes.includes(mode))
+    if (s.drill) {
+      s.drill.count++;
+      if (row.ok) s.drill.correct++;
+    } else if (mode === "assessment" || clockModes.includes(mode))
       s.review.push({ q, value, ok, timing });
     append(db, row);
     db.run = row.ok ? db.run + 1 : 0;
@@ -423,15 +483,21 @@ function submit(value) {
   store();
   render();
 }
-function finish() {
-  modal.close();
-  result = s;
-  if (s.mode === "sprint" && stats(s.rows).correct > (db.sprint ?? 0)) {
-    db.sprint = stats(s.rows).correct;
-    s.sprintRecord = true;
+function finish(round = s) {
+  if (round === s) {
+    modal.close();
+    db.s = s = null;
+  } else {
+    // An active timer can expire during extra practice. Keep the drill open.
+    s.drill.origin = null;
+    s.drill.id = round.review.length - 1;
+  }
+  result = round;
+  if (round.mode === "sprint" && stats(round.rows).correct > (db.sprint ?? 0)) {
+    db.sprint = stats(round.rows).correct;
+    round.sprintRecord = true;
   }
   db.result = result;
-  db.s = s = null;
   store();
   render();
 }
@@ -444,7 +510,7 @@ function summary() {
     ${mode === "assessment" && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
     ${press("start:" + mode, "Practice again " + i("go"))}${button("practice", "Back to practice", "link")}
     </div>
-    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${visualize(j)}${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
+    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${actions(j)}${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
    </main>`;
 }
 function expired() {
@@ -465,8 +531,10 @@ function tick() {
       fill.classList.toggle("over", seconds > s.plan.target);
     }
   }
-  if (!s?.deadline || expired()) return;
-  const ms = s.deadline - Date.now(),
+  const round = s?.drill?.origin ?? s;
+  if (!round?.deadline) return;
+  if (Date.now() >= round.deadline) return finish(round);
+  const ms = round.deadline - Date.now(),
     t = Math.ceil(ms / 1000);
   document.querySelector("#time").textContent =
     Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
@@ -537,7 +605,12 @@ document.addEventListener("change", (e) => {
   store();
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && s?.feedback && !modal.open) {
+  if (
+    e.key === "Enter" &&
+    s?.feedback &&
+    !modal.open &&
+    !e.target.closest("button")
+  ) {
     e.preventDefault();
     document.querySelector("[data-a=next]").click();
   }
@@ -546,13 +619,15 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-a]");
   if (!btn) return;
   const [a, v] = btn.dataset.a.split(":");
-  if (a === "explain") {
+  if (a === "resume") return resumeRound();
+  if (a === "explain" || a === "similar") {
     const q =
       v === "previous"
         ? s?.review.at(-1)?.q
         : v === "current"
           ? s?.q
           : result?.review[+v]?.q;
+    if (q && a === "similar") return practiceSimilar(q, v);
     if (q) explain(q, info);
     return;
   }
@@ -636,6 +711,7 @@ document.addEventListener("click", (e) => {
   }
   if (a === "option" && s && !s.feedback) submit(s.parts[s.step].options[+v]);
   if (a === "next" && s?.feedback) {
+    if (s.drill && s.step === s.parts.length - 1) return resumeRound();
     if (++s.step >= s.parts.length)
       return s.rows.length >= s.n ? finish() : next();
     Object.assign(s, { at: Date.now(), feedback: null, draft: "" });

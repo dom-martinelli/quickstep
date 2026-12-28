@@ -2,6 +2,12 @@
 
 Independent practice for the Epic Systems Sphinx skills assessment. All questions and fictional language rules are original. The timing, difficulty and scoring are practice choices. This app does not estimate an official score.
 
+## Practice the same reasoning
+
+After answering, tap **Give me another like this** to practice the same pattern and difficulty with new inputs. Keep tapping after each answer for more examples. **Back to round** returns to the original question. You can also start extra practice from a reviewed answer and return to your results.
+
+Extra attempts earn XP and count toward your learning history. The original round score stays separate. In timed modes the round clock keeps running. If it expires, finish the example at your own pace and use **Back to results**.
+
 ## Start on iPhone
 
 For a local preview on a Mac, double-click the companion **Start Quickstep.command** launcher, if supplied. Keep Terminal open and open the printed URL in Safari on the same trusted Wi-Fi network. This serves the static app files to devices on that network. Control-C stops it. A firewall or guest network may prevent access.

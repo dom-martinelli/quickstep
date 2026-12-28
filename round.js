@@ -108,3 +108,45 @@ export function draw(db, s) {
     variant: t === "code" ? v : q.variant,
   };
 }
+
+// Ignore shuffled answer choices when deciding whether the problem is new.
+export function problemKey(q) {
+  // Changing only the names or sufficiency statements can leave the numbers unchanged.
+  if (
+    (q.topic === "interpret" && q.variant === 1) ||
+    (q.topic === "verbal" && q.variant >= 2)
+  )
+    return q.prompt.match(/\d+/g).join("/");
+  return JSON.stringify([q.prompt, q.code, q.table, q.art]);
+}
+export function similar(
+  source,
+  recent = [],
+  start = Math.floor(Math.random() * 2 ** 32),
+) {
+  const { topic, difficulty, variant, mc, retryMode } = source;
+  const current = problemKey(source);
+  const symbols = (code) => code?.match(/[◇⊙△]/g)?.join("");
+  let fallback,
+    best = -1;
+  for (let j = 0; j < 128; j++) {
+    const seed = (start + Math.imul(j, 0x9e3779b9)) >>> 0;
+    const q = make(topic, seed, difficulty, variant, mc);
+    const key = problemKey(q);
+    if (
+      key === current ||
+      seed === source.seed ||
+      symbols(q.code) !== symbols(source.code)
+    )
+      continue;
+    // Some conceptual questions always have the same correct strategy.
+    const score =
+      2 * Number(!recent.includes(key)) + Number(q.answer !== source.answer);
+    if (score > best) {
+      fallback = { ...q, seed, difficulty, variant, mc, retryMode };
+      best = score;
+    }
+    if (score === 3 || (j >= 8 && best >= 2)) break;
+  }
+  return fallback;
+}

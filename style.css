@@ -1298,7 +1298,7 @@ dialog:has(#transfer-status) .link {
     transition: none;
   }
 }
-.vopen {
+.similar, .vopen {
   color: var(--green);
   background: white;
   border: 1px solid #92c9b4;
@@ -1308,7 +1308,7 @@ dialog:has(#transfer-status) .link {
   font-size: 14px;
   width: 100%;
 }
-.vopen svg {
+.similar svg, .vopen svg {
   width: 20px;
   height: 20px;
 }
@@ -1480,4 +1480,14 @@ dialog:has(#transfer-status) .link {
 }
 dialog:has(.walk) {
   padding: 17px;
+}
+.similar {
+  min-height: 44px;
+  margin: 5px 0 12px;
+  background: #e2f8ed;
+}
+.session .top .link {
+  width: auto;
+  margin: 0;
+  padding: 10px 0;
 }
