@@ -82,3 +82,7 @@ The reasoning bank checks truth assignments and enumerates permutations for dedu
 Each question shows elapsed time and a suggested target for the whole question. Initial targets are practice estimates. After three correct comparable answers the goal follows the mean of up to ten correct times, with a 5% stretch after a clean recent run. Times are compared by topic, difficulty and format. Older attempts without a difficulty are treated as Standard. The 10-question timed assessment and arithmetic sprint can lower that target to fit the available time. A target is a suggestion and never ends a question.
 
 Only correct answers set speed records. Mistake retries are excluded from the speed baseline and records. Switching apps pauses untimed question timing. Timed rounds continue. Progress includes seven days of correct answers and best topic times across formats. Pace comparisons and activity use the latest 3,000 attempts. Change the daily correct-answer goal in Settings. This preference stays on the device.
+
+## Visual walkthroughs
+
+Choose **Show me visually** after answering. Guided mode reveals the complete walkthrough after the final step. During sprints the button appears with the preceding answer and remains available in the end-of-round review. Timed clocks continue while viewing a walkthrough. Use Next, Back or the slider to explore the steps. The [courier example](https://dom-martinelli.github.io/quickstep/#courier) opens directly without recording an attempt. Its stop is placed partway through the drive for illustration.

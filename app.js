@@ -1,3 +1,4 @@
+import { example, explain } from "./explain.js";
 import {
   pace,
   live,
@@ -80,6 +81,8 @@ let s = db.s,
   result = db.result || null;
 const button = (a, content, cls = "", label = "") =>
   `<button type="button" data-a="${a}" class="${cls}" ${label ? 'aria-label="' + label + '"' : ""}>${content}</button>`;
+const visualize = (id = "current") =>
+  button("explain:" + id, i("recognition") + "Show me visually", "vopen");
 const press = (a, txt) => button(a, txt, "primary");
 const close = button("close", i("close"), "square", "Close");
 const info = (title, body) => {
@@ -325,7 +328,7 @@ function practice() {
     ${s.limit ? `<b class="timer">${i("clock")}<span id="time"></span></b>` : `<b>${num} / ${s.n}</b>`}</div>
    <div class="track"><div style="width:${sprint ? 100 : (100 * done) / s.n}%"></div></div>
    ${m === "sprint" && db.sprint != null ? `<div class="race">${stats(rows).correct > db.sprint ? "Ahead of your best!" : db.sprint + 1 - stats(rows).correct + " more correct to beat " + db.sprint}</div>` : ""}
-   ${s.previous ? `<div class="previous">${s.previous}</div>` : ""}
+   ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? visualize("previous") : ""}</div>` : ""}
    <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
    ${!f ? live(s.plan) : ""}
    ${prompt(q)}
@@ -357,7 +360,7 @@ function practice() {
         ? `<div role="status" class="feedback ${f.ok ? "good" : "bad"}"><b>${f.ok ? i("check") + "Correct" + (final && !s.errors.length ? " · +10 XP" : "") : "Correct answer · " + answerText(part)}</b>
       ${!f.ok ? `<p>Your answer was ${f.value}. ${f.missed ? "Check this clue — " + f.missed : ""} ${part.kind !== "unknown" ? "Checked step · " + errors[part.kind] : ""}</p>` : ""}
       ${part.kind === "arithmetic" && part.expr ? "<p>" + part.expr + " = " + answerText(part) + "</p>" : ""}
-      ${final ? report(rows.at(-1)?.timing) : ""}
+      ${final ? visualize() + report(rows.at(-1)?.timing) : ""}
       ${final ? `<h4>${q.code ? "Execution" : "Strategy"}</h4><p>${q.tip}</p>${m === "recognition" ? "" : `<div class="solution">${solution(q)}</div>${venn(q)}`}` : ""}</div>
       ${press("next", (!final ? "Next step" : rows.length >= s.n && !sprint ? "See results" : "Next question") + i("go"))}`
         : ""
@@ -441,7 +444,7 @@ function summary() {
     ${mode === "assessment" && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
     ${press("start:" + mode, "Practice again " + i("go"))}${button("practice", "Back to practice", "link")}
     </div>
-    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
+    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${visualize(j)}${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
    </main>`;
 }
 function expired() {
@@ -543,6 +546,16 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-a]");
   if (!btn) return;
   const [a, v] = btn.dataset.a.split(":");
+  if (a === "explain") {
+    const q =
+      v === "previous"
+        ? s?.review.at(-1)?.q
+        : v === "current"
+          ? s?.q
+          : result?.review[+v]?.q;
+    if (q) explain(q, info);
+    return;
+  }
   if (a.startsWith("sync-")) return sync(a);
   if (a === "close") modal.close();
   if (a === "practice" || a === "progress") {
@@ -661,5 +674,13 @@ function handleVisibility() {
 document.addEventListener("visibilitychange", handleVisibility);
 window.addEventListener("pageshow", handleVisibility);
 render();
+function openSharedExample() {
+  if (location.hash === "#courier") {
+    history.replaceState(null, "", location.pathname + location.search);
+    explain(example(), info);
+  }
+}
+window.addEventListener("hashchange", openSharedExample);
+openSharedExample();
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

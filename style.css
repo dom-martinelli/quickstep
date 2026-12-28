@@ -1298,3 +1298,186 @@ dialog:has(#transfer-status) .link {
     transition: none;
   }
 }
+.vopen {
+  color: var(--green);
+  background: white;
+  border: 1px solid #92c9b4;
+  border-radius: 12px;
+  padding: 10px;
+  margin: 12px 0 4px;
+  font-size: 14px;
+  width: 100%;
+}
+.vopen svg {
+  width: 20px;
+  height: 20px;
+}
+.walk {
+  font-size: 14px;
+  color: var(--ink);
+}
+.walk summary {
+  font-size: 13px;
+  color: var(--green);
+  padding: 6px 0;
+}
+.walk p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 10px 0;
+  white-space: pre-line;
+}
+.walk h3 {
+  margin: 8px 0 12px;
+  line-height: 1.3;
+}
+.vlabel,
+.vnav,
+.vjumps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vclock,
+.vtrack,
+.vplot {
+  display: flex;
+  margin: 5px 0 10px;
+  gap: 2px;
+}
+.vclock i,
+.vtrack i,
+.vplot i {
+  background: #0a8865;
+  display: block;
+  height: 17px;
+  border-radius: 3px;
+  flex: 1;
+}
+.vtrack {
+  background: #dfe7e4;
+  border-radius: 5px;
+  overflow: hidden;
+  gap: 0;
+}
+.vtrack i {
+  height: 12px;
+  flex: none;
+}
+.vclock i.blue,
+.vtrack i.blue {
+  background: #416ec6;
+}
+.vclock i.wait {
+  background: #b9c2ce;
+}
+.vclock i.future {
+  background: #eef1f0;
+}
+.vclock i.pause,
+.vtrack i.pause,
+.vplot i.winner {
+  background: #f7b83f;
+}
+.vdist {
+  padding: 12px 12px 4px;
+  margin: 10px 0;
+  background: #f3f7f5;
+  border-radius: 14px;
+}
+.vnav button,
+.vjumps button {
+  background: #e6f4ef;
+  color: #086746;
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+.vnav button:disabled {
+  opacity: 0.45;
+}
+.vnav span {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#vslider {
+  width: 100%;
+  height: 30px;
+  accent-color: var(--green);
+  margin: 4px 0;
+}
+.vjumps {
+  margin-bottom: 9px;
+  flex-wrap: wrap;
+}
+.vjumps button {
+  font-size: 12px;
+  padding: 6px;
+  flex: 1 0 auto;
+}
+.walk small {
+  font-size: 12px;
+}
+.vanswer,
+.veq {
+  background: #e0f5e9;
+  border-radius: 12px;
+  padding: 12px;
+  color: #07593a;
+  margin-top: 10px;
+  font-weight: 800;
+}
+.vflow,
+.vchars > div,
+.vsteps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  margin: 10px 0;
+}
+.vsteps {
+  flex-direction: column;
+}
+.vchip {
+  display: inline-block;
+  padding: 7px;
+  border-radius: 8px;
+  background: #eff2f1;
+  text-align: center;
+  font-weight: 700;
+}
+.vchip.hot {
+  background: #087653;
+  color: white;
+}
+.vchip.wrong {
+  background: #ffce99;
+}
+.vchars > div {
+  flex-wrap: nowrap;
+}
+.vchars .vchip {
+  flex: 1;
+  font-family: monospace;
+  padding: 6px 1px;
+}
+.vplot {
+  height: 110px;
+  align-items: end;
+}
+.vsvg {
+  width: 100%;
+  height: auto;
+  text-anchor: middle;
+}
+.walk .inserted {
+  outline: 3px solid var(--green);
+}
+dialog:has(.walk) {
+  padding: 17px;
+}
