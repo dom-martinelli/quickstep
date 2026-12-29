@@ -1,7 +1,6 @@
 import { example, explain } from "./explain.js";
 import {
   pace,
-  live,
   report,
   performanceFor,
   daily,
@@ -387,7 +386,6 @@ function practice() {
    ${m === "sprint" && db.sprint != null ? `<div class="race">${stats(rows).correct > db.sprint ? "Ahead of your best!" : db.sprint + 1 - stats(rows).correct + " more correct to beat " + db.sprint}</div>` : ""}
    ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? actions("previous") : ""}</div>` : ""}
    <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
-   ${!f ? live(s.plan) : ""}
    ${prompt(q)}
    ${!f ? padHTML : ""}
    ${parts.length > 1 ? `<div class="steps">Step ${step + 1} of ${parts.length}</div>` : ""}
@@ -521,16 +519,6 @@ function expired() {
   return false;
 }
 function tick() {
-  if (s?.plan && !s.feedback) {
-    const el = document.querySelector("#elapsed");
-    if (el) {
-      const seconds = Math.max(0, (s.elapsed + Date.now() - s.at) / 1000);
-      el.textContent = Math.floor(seconds) + "s";
-      const fill = document.querySelector("#pFill");
-      fill.style.width = Math.min(100, (seconds * 100) / s.plan.target) + "%";
-      fill.classList.toggle("over", seconds > s.plan.target);
-    }
-  }
   const round = s?.drill?.origin ?? s;
   if (!round?.deadline) return;
   if (Date.now() >= round.deadline) return finish(round);

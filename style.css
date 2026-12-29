@@ -1104,7 +1104,6 @@ dialog:has(#transfer-status) .link {
   overflow-wrap: anywhere;
 }
 .daily,
-.pace,
 .recap,
 .split {
   font-variant-numeric: tabular-nums;
@@ -1124,14 +1123,12 @@ dialog:has(#transfer-status) .link {
   margin-top: 24px;
 }
 .daily b,
-.pTop,
 .split strong {
   font-weight: 800;
 }
 .daily svg,
 .split svg,
-.recap svg,
-.pTop svg {
+.recap svg {
   width: 18px;
   height: 18px;
   vertical-align: -3px;
@@ -1179,16 +1176,6 @@ dialog:has(#transfer-status) .link {
 .recap b {
   color: var(--green);
 }
-.pace {
-  margin: 10px 0 14px;
-}
-.pTop {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #30574a;
-  font-size: 14px;
-}
 .pRail {
   height: 7px;
   background: #deebe5;
@@ -1202,9 +1189,6 @@ dialog:has(#transfer-status) .link {
   border-radius: 8px;
   transition: width 0.24s linear;
 }
-.pRail .over {
-  background: #df9628;
-}
 .split,
 .recap {
   padding: 12px;
@@ -1215,7 +1199,6 @@ dialog:has(#transfer-status) .link {
   text-align: left;
 }
 .split small,
-.pace small,
 .daily small {
   font-size: 13px;
 }
@@ -1259,8 +1242,7 @@ dialog:has(#transfer-status) .link {
   }
   .daily small,
   .week small,
-  .split small,
-  .pace small {
+  .split small {
     font-size: 12px;
   }
   .ring {

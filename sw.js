@@ -1,5 +1,5 @@
 const prefix = "quickstep:" + self.registration.scope + ":";
-const version = prefix + "6";
+const version = prefix + "7";
 const assets = [
   "./",
   "./index.html",

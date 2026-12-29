@@ -114,10 +114,6 @@ export function performanceFor(plan, row) {
             : "Correct";
   return { ...plan, ms: row.ms, ok: row.ok, beat, onPace, title, comparison };
 }
-export function live(plan) {
-  if (!plan) return "";
-  return `<div class="pace"><div class="pTop"><span>${icon("clock")} <b id="elapsed">0s</b></span><b>${plan.source} · ${plan.target}s</b></div><div class="pRail"><div id="pFill"></div></div>${plan.avg == null ? "" : `<small>Your average ${fmt(plan.avg)} · Best ${fmt(plan.best)}</small>`}</div>`;
-}
 export function report(p, compact = false) {
   if (!p) return "";
   if (compact)
