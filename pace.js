@@ -1,22 +1,27 @@
 import { day } from "./learning.js";
 import { icon } from "./icons.js";
 
-const seconds = {
-  math: 12,
-  speed: 45,
-  workers: 40,
-  work: 55,
+import { quant } from "./engine.js";
+
+// [minimum, initial] in seconds, already inclusive of time and a half.
+const ranges = {
+  math: [18, 18],
+  speed: [90, 120],
+  workers: [75, 105],
+  work: [120, 150],
+  sets: [90, 120],
+  prob: [90, 120],
+  series: [40, 60],
+  deduction: [60, 90],
+  constraints: [150, 180],
+  riddle: [120, 180],
+};
+const standard = {
   average: 45,
-  sets: 40,
   changes: 35,
-  prob: 50,
   weighted: 40,
   data: 45,
   logic: 35,
-  series: 25,
-  deduction: 40,
-  constraints: 75,
-  riddle: 55,
   visual: 30,
   verbal: 35,
   interpret: 50,
@@ -24,6 +29,30 @@ const seconds = {
   algorithm: 40,
   code: 40,
 };
+export function roundSeconds(mode, extraTime) {
+  const base =
+    { sprint: 120, rapid: 120, words: 300, assessment: 600 }[mode] ?? 0;
+  return base * (extraTime ? 1.5 : 1);
+}
+function goalRange(q, format, extraTime) {
+  const level = q.difficulty ?? 1;
+  const advanced =
+    level === 2 && quant.includes(q.topic) && format !== "recognition";
+  const scale =
+    (extraTime ? 1 : 1 / 1.5) *
+    (advanced ? 1 : [0.8, 1, 1.5][level]) *
+    (format === "guided" ? 1.65 : 1);
+  const base =
+    format === "recognition"
+      ? 15
+      : q.topic === "code"
+        ? 15 + 6 * q.variant
+        : (standard[q.topic] ?? 40);
+  const range = advanced
+    ? [150, 240]
+    : (format !== "recognition" && ranges[q.topic]) || [base * 1.2, base * 1.5];
+  return range.map((value) => Math.round(value * scale));
+}
 export function fmt(ms) {
   if (ms == null) return "—";
   const tenths = Math.round(ms / 100);
@@ -41,7 +70,7 @@ function formatKey(row) {
   if (["guided", "recognition"].includes(style)) return style;
   return row.mc ? "choice" : "solve";
 }
-export function pace(history, q, mode, budget = Infinity) {
+export function pace(history, q, mode, extraTime = false) {
   const level = q.difficulty ?? 1;
   const format = formatKey({ ...q, mode });
   const matches = history.filter(
@@ -57,27 +86,22 @@ export function pace(history, q, mode, budget = Infinity) {
     ? recent.reduce((sum, x) => sum + x.ms, 0) / recent.length
     : null;
   const best = correct.length ? Math.min(...correct.map((x) => x.ms)) : null;
-  const base =
-    format === "recognition"
-      ? 15
-      : mode === "code"
-        ? 15 + 6 * q.variant
-        : (seconds[q.topic] ?? 40);
-  const estimate =
-    base * [0.8, 1, 1.5][level] * (format === "guided" ? 1.65 : 1);
+  const [minimum, initial] = goalRange(q, format, extraTime);
   const ready = recent.length >= 3;
   const clean = matches.slice(-5).every((x) => x.ok);
-  const target = Math.max(
-    3,
-    Math.round(ready ? (avg / 1000) * (clean ? 0.95 : 1) : estimate),
-  );
+  const target = ready
+    ? Math.max(
+        minimum,
+        Math.min(initial, Math.round((avg / 1000) * (clean ? 0.95 : 1))),
+      )
+    : initial;
   return {
     best,
     avg,
     n: recent.length,
-    target: Math.max(1, Math.min(target, Math.floor(budget))),
-    source:
-      budget < target ? "Time budget" : ready ? "Personal goal" : "Suggested",
+    target,
+    minimum,
+    source: ready ? "Personal goal" : "Suggested",
     retry: mode === "mistakes",
   };
 }

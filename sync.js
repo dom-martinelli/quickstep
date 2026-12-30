@@ -152,11 +152,14 @@ export function snapshot(db) {
     ),
     best: db.best,
     sprint: db.sprint,
+    sprintExtended: db.sprintExtended ?? null,
     level: db.level,
   };
 }
 function unpack(data) {
   check(data?.version === 1);
+  const sprintExtended = data.sprintExtended ?? null;
+  check(sprintExtended === null || int(sprintExtended, 1e6));
   const { totals, rows, days, best, sprint, level } = data;
   check(
     Array.isArray(totals) &&
@@ -250,7 +253,7 @@ function unpack(data) {
   });
   for (const [k, n, c] of totals)
     check(stats[k][1] <= c && stats[k][0] <= n - c);
-  return { history, totals: counts, days, best, sprint, level };
+  return { history, totals: counts, days, best, sprint, sprintExtended, level };
 }
 export function merge(local, data) {
   const remote = unpack(data);
@@ -297,6 +300,8 @@ export function merge(local, data) {
     run: run === MAX ? Math.max(run, local.run) : run,
     best: Math.max(local.best, remote.best, run),
     sprint: Math.max(local.sprint || 0, remote.sprint || 0) || null,
+    sprintExtended:
+      Math.max(local.sprintExtended || 0, remote.sprintExtended || 0) || null,
     level: Math.max(local.level, remote.level),
   };
   return { db, added };

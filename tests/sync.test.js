@@ -125,3 +125,15 @@ test("bad files, tampering, conflicting IDs and stale metadata do not change loc
   await assert.rejects(deserialize(original.replace('"best":0', '"best":9')));
   assert.equal(await serialize(a), original);
 });
+test("sprint record durations stay separate across new and legacy backups", async () => {
+  const a = await fresh({ sprint: 8, sprintExtended: 15, extraTime: true });
+  const b = await fresh({ sprint: 9, sprintExtended: 11, extraTime: false });
+  const joined = merge(b, await deserialize(await serialize(a))).db;
+  assert.equal(joined.sprint, 9);
+  assert.equal(joined.sprintExtended, 15);
+  assert.equal(joined.extraTime, false);
+  const legacy = snapshot(a);
+  delete legacy.sprintExtended;
+  assert.equal(merge(joined, legacy).db.sprintExtended, 15);
+  assert.throws(() => merge(joined, { ...legacy, sprintExtended: -1 }));
+});

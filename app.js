@@ -1,6 +1,7 @@
 import { example, explain } from "./explain.js";
 import {
   pace,
+  roundSeconds,
   report,
   performanceFor,
   daily,
@@ -34,12 +35,12 @@ const modes = {
   arithmetic: ["Arithmetic", "Sharpen your mental math."],
   assessment: ["Assessment", "Test yourself with or without a timer."],
   code: ["Fictional programming", "Learn a new set of coding rules."],
-  rapid: ["Rapid fire", "Two minutes of numbers and patterns."],
-  words: ["Verbal & logic", "Five minutes of focused reasoning."],
+  rapid: ["Rapid fire", "Quick calculations, matching and patterns."],
+  words: ["Verbal & logic", "Focused verbal and logical reasoning."],
   puzzles: ["Challenge", "Untimed advanced reasoning puzzles."],
   numeric: ["Numeric only", "Solve without answer choices."],
   mistakes: ["Review mistakes", "Retry missed questions."],
-  sprint: ["2-minute sprint", ""],
+  sprint: ["Sprint", ""],
 };
 const app = document.querySelector("#app"),
   modal = document.querySelector("dialog");
@@ -51,6 +52,7 @@ let db = {
   run: 0,
   best: 0,
   sprint: null,
+  extraTime: true,
   focus: "auto",
   level: 0,
   s: null,
@@ -106,13 +108,16 @@ function header() {
     <nav>${["practice", "progress"].map((x) => button(x, i(x) + x, page === x ? "active" : "")).join("")}</nav>
     <aside>${xp()}${button("settings", i("settings"), "square", "Settings")}</aside></div></header>`;
 }
+const duration = (mode) => roundSeconds(mode, db.extraTime);
+const sprintKey = (limit) => (limit === 180 ? "sprintExtended" : "sprint");
+const sprintBest = () => db[sprintKey(duration("sprint"))];
 function home() {
   return `${header()}<main>
     <section class="hero">
     <div class="landscape"></div>
     <div class="heroCopy"><div class="eyebrow">${i("bolt")} Quick challenge</div>
-    <h1>2-minute sprint</h1><p>How many calculations can you solve?</p>
-    <div class="actions">${press("start:sprint", i("play") + "Start sprint")}<span class="record">${i("trophy")}Best · ${db.sprint ?? "—"}</span></div></div></section>
+    <h1>${duration("sprint") / 60}-minute sprint</h1><p>How many calculations can you solve?</p>
+    <div class="actions">${press("start:sprint", i("play") + "Start sprint")}<span class="record">${i("trophy")}Best · ${sprintBest() ?? "—"}</span></div></div></section>
     ${daily(db)}<div class="sectionTitle row"><h2>Practice modes</h2>${button("focus", i("tune") + focusName() + i("down"), "filter")}</div>
     <div class="difficulty">${levels.map((l, j) => button("difficulty:" + j, l, (db.difficulty ?? 1) === j ? "chosen" : "")).join("")}</div>
     <div class="cards">${Object.keys(modes)
@@ -121,7 +126,7 @@ function home() {
         button(
           "start:" + m,
           `
-    ${chip({ rapid: "arithmetic", words: "guided", puzzles: "recognition", numeric: "mixed", mistakes: "assessment" }[m] || m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${modes[m][1]}</small></span>${i("right")}`,
+    ${chip({ rapid: "arithmetic", words: "guided", puzzles: "recognition", numeric: "mixed", mistakes: "assessment" }[m] || m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${clockModes.includes(m) ? duration(m) / 60 + " min · " : ""}${modes[m][1]}</small></span>${i("right")}`,
           "card",
         ),
       )
@@ -146,7 +151,7 @@ function progress() {
     header() +
     `<main class="progress"><div class="row syncTitle"><h1>Your progress</h1>${button("sync-home", "Sync", "filter")}</div>
    ${daily(db)}${week(db)}<div class="panel">${scoreStats(h)}
-   <div class="metrics">${data("Best in a row", db.best)}${data("Sprint best", db.sprint ?? "—")}${data("Day streak", streak(db.days))}</div></div>
+   <div class="metrics">${data("Best in a row", db.best)}${data(duration("sprint") / 60 + "-min best", sprintBest() ?? "—")}${data("Day streak", streak(db.days))}</div></div>
    <div class="sectionTitle row"><h2>Topic mastery</h2>${button("levels", "How it works", "link")}</div>
    <div class="panel">${Object.entries(topics)
      .map(([k, name]) => {
@@ -183,6 +188,8 @@ function settings() {
   info(
     "Settings",
     `<p>Original general aptitude simulations for TSE practice. These are not verified Epic assessment questions.</p>
+   <label class="row line">1.5× extra time<input type="checkbox" id="extraTime" ${db.extraTime ? "checked" : ""}></label>
+   <p>Applies to new timed rounds and practice goals on this device. Sprint records are separate for each duration.</p>
    <label class="row line">Daily correct goal<select id="dailyGoal">${[5, 10, 15, 20, 30, 50].map((n) => `<option ${n === (db.dailyGoal || 10) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
    <label class="row line">Ask for confidence<input type="checkbox" id="ratings" ${db.ratings ? "checked" : ""}></label>
    <p>Optionally rate each answer before submitting.</p>
@@ -232,6 +239,7 @@ function begin(m, limit = 0, level = null) {
     );
   s = db.s = {
     retry,
+    extraTime: db.extraTime,
     mode: m,
     n: retry?.length || (m === "assessment" ? 10 : db.length || 10),
     level,
@@ -265,7 +273,14 @@ function practiceSimilar(source, id) {
     q.retryMode === "assessment"
       ? "mixed"
       : q.retryMode;
-  s = db.s = { drill, mode, rows: [], review: [], n: 1 };
+  s = db.s = {
+    drill,
+    mode,
+    rows: [],
+    review: [],
+    n: 1,
+    extraTime: db.extraTime,
+  };
   next(q);
 }
 function resumeRound() {
@@ -295,14 +310,7 @@ function next(q) {
   }
   const topic = q.topic;
   s.pad = null;
-  const toBeat =
-    m === "sprint" && db.sprint != null
-      ? db.sprint + 1 - stats(s.rows).correct
-      : 0;
-  const left = m === "assessment" ? s.n - s.rows.length : toBeat;
-  const budget =
-    left > 0 && s.deadline ? (s.deadline - Date.now()) / 1000 / left : Infinity;
-  s.plan = pace(history, q, m, budget);
+  s.plan = pace(history, q, m, s.extraTime);
   const due =
     !s.drill &&
     focus === "auto" &&
@@ -373,6 +381,7 @@ function practice() {
       : m === "assessment"
         ? "Assessment"
         : modes[m][0];
+  const best = db[sprintKey(s.limit)];
   const back = s.drill?.origin ? "Back to round" : "Back to results";
   return `<main class="session">
    ${
@@ -383,7 +392,7 @@ function practice() {
     ${s.limit ? `<b class="timer">${i("clock")}<span id="time"></span></b>` : `<b>${num} / ${s.n}</b>`}</div>
    <div class="track"><div style="width:${sprint ? 100 : (100 * done) / s.n}%"></div></div>`
    }
-   ${m === "sprint" && db.sprint != null ? `<div class="race">${stats(rows).correct > db.sprint ? "Ahead of your best!" : db.sprint + 1 - stats(rows).correct + " more correct to beat " + db.sprint}</div>` : ""}
+   ${m === "sprint" && best != null ? `<div class="race">${stats(rows).correct > best ? "Ahead of your best!" : best + 1 - stats(rows).correct + " more correct to beat " + best}</div>` : ""}
    ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? actions("previous") : ""}</div>` : ""}
    <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
    ${prompt(q)}
@@ -454,7 +463,10 @@ function submit(value) {
       conf: s.conf,
       date: day(),
     };
-    const timing = performanceFor(s.plan ?? pace(db.history, q, mode), row);
+    const timing = performanceFor(
+      s.plan ?? pace(db.history, q, mode, s.extraTime),
+      row,
+    );
     s.rows.push({ ...row, timing });
     if (s.drill) {
       s.drill.count++;
@@ -491,8 +503,9 @@ function finish(round = s) {
     s.drill.id = round.review.length - 1;
   }
   result = round;
-  if (round.mode === "sprint" && stats(round.rows).correct > (db.sprint ?? 0)) {
-    db.sprint = stats(round.rows).correct;
+  const key = sprintKey(round.limit);
+  if (round.mode === "sprint" && stats(round.rows).correct > (db[key] ?? 0)) {
+    db[key] = stats(round.rows).correct;
     round.sprintRecord = true;
   }
   db.result = result;
@@ -585,7 +598,12 @@ window.addEventListener("storage", (e) => {
     location.reload();
 });
 document.addEventListener("change", (e) => {
-  if (!["ratings", "length", "dailyGoal"].includes(e.target.id)) return;
+  if (!["ratings", "length", "dailyGoal", "extraTime"].includes(e.target.id))
+    return;
+  if (e.target.id === "extraTime") {
+    db.extraTime = e.target.checked;
+    render();
+  }
   if (e.target.id === "dailyGoal") {
     db.dailyGoal = +e.target.value;
     render();
@@ -633,7 +651,7 @@ document.addEventListener("click", (e) => {
   if (a === "levels")
     info(
       "Mastery levels",
-      "<p>Untimed practice pauses the question clock when you switch apps. Timing goals are practice estimates, not Epic standards. Your average uses up to 10 previous correct answers on this topic at this level and in the same format. Retries are excluded. After three correct answers the goal adapts to your average, aiming 5% faster after a clean recent run. Timed assessments also cap it by time remaining per question.</p><p>Start at New. Your first attempt moves you to Learning. Get three right in your last eight to reach Building.</p><p>Mastered takes at least six attempts, at most one miss in the last eight and three correct without guidance in that window. After 15 other questions, Adaptive Mixed practice brings the topic back without hints.</p><p>Each fully correct question earns 10 XP. Answer every day to extend your day streak.</p>",
+      "<p>Untimed practice pauses the question clock when you switch apps. Timing goals are practice estimates, not Epic standards. Your average uses up to 10 previous correct answers on this topic at this level and in the same format. Retries are excluded. After three correct answers, the goal adapts within a range for that type of question. A clean recent run nudges it 5% below your average until you reach the lower end. The round timer never shortens that goal.</p><p>Start at New. Your first attempt moves you to Learning. Get three right in your last eight to reach Building.</p><p>Mastered takes at least six attempts, at most one miss in the last eight and three correct without guidance in that window. After 15 other questions, Adaptive Mixed practice brings the topic back without hints.</p><p>Each fully correct question earns 10 XP. Answer every day to extend your day streak.</p>",
     );
   if (a === "focus") chooseFocus();
   if (a === "set") {
@@ -678,13 +696,17 @@ document.addEventListener("click", (e) => {
       return info(
         "Assessment",
         "<p>10 unlabeled math and reasoning questions. Check each strategy as you go. The timer includes reading feedback.</p>" +
-          press("begin:timed", i("clock") + "Timed · 10 min") +
+          press(
+            "begin:timed",
+            i("clock") + "Timed · " + duration("assessment") / 60 + " min",
+          ) +
           button("begin:assessment", "Untimed", "choice"),
       );
     if (v === "code") return codeMenu();
-    begin(v, v === "words" ? 300 : clockModes.includes(v) ? 120 : 0);
+    begin(v, duration(v));
   }
-  if (a === "begin") v === "timed" ? begin("assessment", 600) : begin(v);
+  if (a === "begin")
+    v === "timed" ? begin("assessment", duration("assessment")) : begin(v);
   if (a === "lesson") begin("code", 0, +v);
   if (a === "conf") {
     s.conf = s.conf === v ? "" : v;
@@ -753,8 +775,16 @@ if ("serviceWorker" in navigator) {
   let controller = workers.controller;
   let pending = false;
   applyUpdate = () => {
-    if (!pending || volatile || document.hidden || s || modal.open ||
-        result || page !== "practice") return;
+    if (
+      !pending ||
+      volatile ||
+      document.hidden ||
+      s ||
+      modal.open ||
+      result ||
+      page !== "practice"
+    )
+      return;
     pending = false;
     location.reload();
   };
@@ -768,17 +798,20 @@ if ("serviceWorker" in navigator) {
   }
   workers.addEventListener("controllerchange", checkController);
   modal.addEventListener("close", applyUpdate);
-  workers.register("./sw.js", {updateViaCache: "none"}).then(registration => {
-    function checkForUpdate() {
-      if (document.hidden) return;
-      checkController();
-      if (navigator.onLine && !registration.installing)
-        registration.update().catch(() => {});
-    }
-    window.addEventListener("online", checkForUpdate);
-    window.addEventListener("pageshow", checkForUpdate);
-    document.addEventListener("visibilitychange", checkForUpdate);
-    setInterval(checkForUpdate, 15 * 60 * 1000);
-    checkForUpdate();
-  }).catch(() => {});
+  workers
+    .register("./sw.js", { updateViaCache: "none" })
+    .then((registration) => {
+      function checkForUpdate() {
+        if (document.hidden) return;
+        checkController();
+        if (navigator.onLine && !registration.installing)
+          registration.update().catch(() => {});
+      }
+      window.addEventListener("online", checkForUpdate);
+      window.addEventListener("pageshow", checkForUpdate);
+      document.addEventListener("visibilitychange", checkForUpdate);
+      setInterval(checkForUpdate, 15 * 60 * 1000);
+      checkForUpdate();
+    })
+    .catch(() => {});
 }
