@@ -1,3 +1,4 @@
+import { combineRounds } from "./rapid-records.js";
 // Each writer owns one append-only sequence. Keep its counters even when
 // individual rows age out of the rolling window. Never import a writer identity.
 const categories = [
@@ -147,6 +148,14 @@ export function snapshot(db) {
   const byDay = new Map(days.map((d, i) => [d, i]));
   return {
     version: 1,
+    rapidRuns: (db.rapidRuns ?? []).map((r) => [
+      r.writer,
+      r.start,
+      r.limit,
+      r.answered,
+      r.score,
+      r.ms,
+    ]),
     days,
     totals: sources.map((k) => [k, ...db.totals[k]]),
     rows: db.history.map((r) =>
@@ -160,6 +169,23 @@ export function snapshot(db) {
 }
 function unpack(data) {
   check(data?.version === 1);
+  const entries = data.rapidRuns ?? [];
+  check(Array.isArray(entries) && entries.length <= 3004);
+  const rapidRuns = entries.map((item) => {
+    check(Array.isArray(item) && item.length === 6);
+    const [writer, start, limit, answered, score, ms] = item;
+    check(
+      typeof writer === "string" &&
+        /^[0-9a-f]{24}$/.test(writer) &&
+        int(start, 8640000000000000) &&
+        [120, 180].includes(limit) &&
+        int(answered, 10) &&
+        int(score, answered) &&
+        (answered === 10 ? int(ms, limit * 1000) : ms === null),
+    );
+    return { writer, start, limit, answered, score, ms };
+  });
+  check(combineRounds(rapidRuns).length === rapidRuns.length);
   const sprintExtended = data.sprintExtended ?? null;
   check(sprintExtended === null || int(sprintExtended, 1e6));
   const { totals, rows, days, best, sprint, level } = data;
@@ -255,7 +281,16 @@ function unpack(data) {
   });
   for (const [k, n, c] of totals)
     check(stats[k][1] <= c && stats[k][0] <= n - c);
-  return { history, totals: counts, days, best, sprint, sprintExtended, level };
+  return {
+    history,
+    rapidRuns,
+    totals: counts,
+    days,
+    best,
+    sprint,
+    sprintExtended,
+    level,
+  };
 }
 export function merge(local, data) {
   const remote = unpack(data);
@@ -295,6 +330,7 @@ export function merge(local, data) {
   for (let j = history.length - 1; j >= 0 && history[j].ok; j--) run++;
   const db = {
     ...local,
+    rapidRuns: combineRounds(local.rapidRuns, remote.rapidRuns),
     history,
     totals,
     days: [...new Set([...local.days, ...remote.days])].sort(),

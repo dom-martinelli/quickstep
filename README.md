@@ -83,6 +83,12 @@ Choose **Foundation**, **Standard** or **Advanced** on Practice. Guided and Nume
 
 The reasoning bank checks truth assignments and enumerates permutations for deduction and placement puzzles. Visual patterns are rendered locally as SVG. Algorithm construction uses line ordering. Run the automated tests with Node as described above.
 
+## Rapid fire records
+
+Open **Progress → Rapid fire** for dated scores and finish times. The 3-minute and 2-minute clocks have separate records. Highest score wins, with faster completion breaking ties. Fastest finish tracks the shortest time to answer all ten at any score. The round clock includes skips and time away. A timeout counts toward score history with no finish time. Quitting early keeps submitted answers but adds no round.
+
+Quickstep keeps the most recent 3,000 rounds plus older personal bests and fastest finishes. Round records merge by installation and start time in QR and file backups. Older backups without rounds still work. A saved result from the previous ten-question release can be recovered if the necessary timing information is available.
+
 ## Pace and goals
 
 **Settings → 1.5× extra time** defaults to on for each device. Changes apply to new rounds. Two-minute and three-minute sprint records sync separately. Your time preference stays local.

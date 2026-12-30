@@ -1,10 +1,11 @@
 const prefix = "quickstep:" + self.registration.scope + ":";
-const version = prefix + "10";
+const version = prefix + "11";
 const assets = [
   "./",
   "./index.html",
   "./app.js","./explain.js",
   "./round.js",
+  "./rapid-records.js",
   "./pad.js",
   "./pace.js",
   "./advanced.js",

@@ -1481,3 +1481,23 @@ dialog:has(.walk) {
   margin: 0;
   padding: 10px 0;
 }
+.rapidRecap, #rapidHistory {
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: 80px;
+}
+.rapidRecap {margin: 16px auto; line-height:1.8;}
+.rapidRecap div {font-size:14px; color:var(--green); font-weight:700}
+.rapidRecap svg {width:18px; height:18px; vertical-align:middle; margin-right:6px}
+#rapidHistory select {font:inherit; font-size:14px; border:1px solid var(--line); border-radius:10px; padding:8px; color:var(--ink); background:white;}
+.rapidStats {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;}
+.rapidStats div {background:var(--paper);padding:12px;border-radius:12px;}
+.rapidStats b {font-size:22px; letter-spacing:-.04em; color:var(--green)}
+#rapidHistory small {display:block;font-size:12px;}
+#rapidHistory table {margin:10px 0;table-layout:fixed;font-size:13px;}
+#rapidHistory tbody tr {background:transparent;font-weight:650;}
+#rapidHistory th, #rapidHistory td {text-align:left;padding:8px 4px;border:0;border-bottom:1px solid var(--line);}
+#rapidHistory td small {font-weight:500;font-size:11px;}
+#rapidHistory .meter {display:block;height:5px;border-radius:6px;margin:5px 5px 0 0;background:#ebeeea;}
+#rapidHistory .meter i {display:block;height:100%;border-radius:6px;background:var(--green)}
+#rapidHistory td:last-child i {background:#8064c4}
+dialog #rapidHistory {padding:0; border:none; box-shadow:none; margin-bottom:0}

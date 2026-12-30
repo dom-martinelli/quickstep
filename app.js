@@ -1,3 +1,4 @@
+import { records, saveRapid, rapidKey } from "./rapid-records.js";
 import { example, explain } from "./explain.js";
 import {
   pace,
@@ -51,6 +52,7 @@ const app = document.querySelector("#app"),
 const key = "quickstep-1";
 let db = {
   history: [],
+  rapidRuns: [],
   days: [],
   xp: 0,
   run: 0,
@@ -89,6 +91,7 @@ if (!db.writer) {
   await upgrade(db);
   store();
 }
+if (saveRapid(db, db.result)) store();
 let s = db.s,
   page = "practice",
   result = db.result || null;
@@ -115,6 +118,71 @@ function header() {
 const duration = (mode) => roundSeconds(mode, db.extraTime);
 const sprintKey = (limit) => (limit === 180 ? "sprintExtended" : "sprint");
 const sprintBest = () => db[sprintKey(duration("sprint"))];
+const bestText = (r) =>
+  r.score + "/10" + (r.ms === null ? " · timed out" : " in " + fmt(r.ms));
+function rapidBadge() {
+  const { best } = records(db.rapidRuns, duration("rapid"));
+  return best
+    ? `<small class="quickBest">Best · ${bestText(best)}</small>`
+    : "";
+}
+function rapidRecap(r) {
+  if (!r) return "";
+  const { list, best, fastest } = records(db.rapidRuns, r.limit);
+  const top = rapidKey(best) === rapidKey(r),
+    fast = fastest && rapidKey(fastest) === rapidKey(r);
+  const headline =
+    top && r.score > 0
+      ? "New personal best"
+      : fast
+        ? "Fastest finish"
+        : "Personal best";
+  return `<section class="rapidRecap">
+ <strong>${r.ms === null ? "Time up · " + r.answered + " of 10 answered" : "Finished all 10 in " + fmt(r.ms)}</strong>
+ <div>${i("trophy")}${headline} · ${bestText(fast && !top ? fastest : best)}</div>
+ ${button("rapid-history", "View Rapid fire history (" + list.length + ")", "link")}</section>`;
+}
+let historyLimit,
+  shown = 6;
+const dateLabel = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "2-digit",
+});
+const hourLabel = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+function rapidHistory() {
+  const limit = historyLimit ?? duration("rapid");
+  const { list, best, fastest } = records(db.rapidRuns, limit);
+  const entries = list.slice(-shown).reverse();
+  const cell = (value, ratio) =>
+    `<td>${value}<span class="meter"><i style="width:${100 * ratio}%"></i></span></td>`;
+  return `<section id="rapidHistory" class="panel">
+ <div class="row"><h2>Rapid fire</h2><select id="historyLimit" aria-label="Rapid fire history duration">${[180, 120].map((t) => `<option value="${t}" ${limit === t ? "selected" : ""}>${t / 60} min</option>`).join("")}</select></div>
+ ${
+   !best
+     ? `<p>Finish a ${limit / 60}-minute round to see your scores and times here.</p>`
+     : `
+ <div class="rapidStats"><div><small>Personal best</small><b>${best.score}/10</b><small>${best.ms === null ? "Time up" : fmt(best.ms)}</small></div>
+ <div><small>Fastest finish</small><b>${fmt(fastest?.ms)}</b><small>${fastest ? fastest.score + "/10 correct" : "No finishes yet"}</small></div></div>
+ <small>${list.length} round${list.length === 1 ? "" : "s"} · Newest first</small>
+ <table aria-label="Rapid fire results"><thead><tr><th>Date</th><th>Score</th><th>All 10 in</th></tr></thead><tbody>
+ ${entries
+   .map(
+     (
+       r,
+     ) => `<tr><td>${dateLabel.format(r.start)}<small>${hourLabel.format(r.start)}</small></td>
+ ${cell(r.score + "/10", r.score / 10)}
+ ${r.ms === null ? `<td>Time up<small>${r.answered} answered</small></td>` : cell(fmt(r.ms), r.ms / (1000 * limit))}</tr>`,
+   )
+   .join("")}</tbody></table>
+ ${list.length > shown ? button("rapid-more", "Show older rounds", "link") : ""}
+ <small>Highest score wins. A faster finish breaks ties. Finish times include skips and count only when you answer all 10.</small>`
+ }
+ </section>`;
+}
 function home() {
   return `${header()}<main>
     <section class="hero">
@@ -130,7 +198,7 @@ function home() {
         button(
           "start:" + m,
           `
-    ${chip({ rapid: "arithmetic", words: "guided", puzzles: "recognition", numeric: "mixed", mistakes: "assessment" }[m] || m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${clockModes.includes(m) ? duration(m) / 60 + " min · " : ""}${modes[m][1]}</small></span>${i("right")}`,
+    ${chip({ rapid: "arithmetic", words: "guided", puzzles: "recognition", numeric: "mixed", mistakes: "assessment" }[m] || m)}<span class="cardtext"><strong>${modes[m][0]}</strong><small>${clockModes.includes(m) ? duration(m) / 60 + " min · " : ""}${modes[m][1]}</small>${m === "rapid" ? rapidBadge() : ""}</span>${i("right")}`,
           "card",
         ),
       )
@@ -156,7 +224,7 @@ function progress() {
     `<main class="progress"><div class="row syncTitle"><h1>Your progress</h1>${button("sync-home", "Sync", "filter")}</div>
    ${daily(db)}${week(db)}<div class="panel">${scoreStats(h)}
    <div class="metrics">${data("Best in a row", db.best)}${data(duration("sprint") / 60 + "-min best", sprintBest() ?? "—")}${data("Day streak", streak(db.days))}</div></div>
-   <div class="sectionTitle row"><h2>Topic mastery</h2>${button("levels", "How it works", "link")}</div>
+   ${rapidHistory()}<div class="sectionTitle row"><h2>Topic mastery</h2>${button("levels", "How it works", "link")}</div>
    <div class="panel">${Object.entries(topics)
      .map(([k, name]) => {
        let rows = h.filter((x) => x.topic === k),
@@ -533,6 +601,7 @@ function finish(round = s) {
     s.drill.id = round.review.length - 1;
   }
   if (round.deck) {
+    saveRapid(db, round, Date.now());
     for (const { q, number } of round.deck)
       round.review.push({ q, number, unanswered: true });
     round.review.sort((a, b) => a.number - b.number);
@@ -554,7 +623,7 @@ function summary() {
   const fixed = mode === "assessment" || !!result.deck;
   return `<main class="session"><div class="panel summary">${i("trophy")}<h1>${fixed ? correct + " / 10 correct" : clockModes.includes(mode) ? correct + " correct" : "Round complete"}</h1>
     <p>${sprintRecord ? "New sprint record! " : record ? "New answer streak! " : ""}+${correct * 10} XP</p>
-    ${scoreStats(rows)}${roundReport(rows)}${daily(db)}
+    ${rapidRecap(result.rapidResult)}${scoreStats(rows)}${roundReport(rows)}${daily(db)}
     ${fixed && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
     ${press("start:" + mode, "Practice again " + i("go"))}${button("practice", "Back to practice", "link")}
     </div>
@@ -635,6 +704,12 @@ window.addEventListener("storage", (e) => {
     location.reload();
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "historyLimit") {
+    historyLimit = Number(e.target.value);
+    shown = 6;
+    document.getElementById("rapidHistory").outerHTML = rapidHistory();
+    return;
+  }
   if (!["ratings", "length", "dailyGoal", "extraTime"].includes(e.target.id))
     return;
   if (e.target.id === "extraTime") {
@@ -664,6 +739,20 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-a]");
   if (!btn) return;
   const [a, v] = btn.dataset.a.split(":");
+  if (a === "rapid-more") {
+    shown += 20;
+    document.getElementById("rapidHistory").outerHTML = rapidHistory();
+    return;
+  }
+  if (a === "rapid-history") {
+    historyLimit = result.limit;
+    shown = 6;
+    info("Round history", rapidHistory());
+    modal.addEventListener("close", () => modal.replaceChildren(), {
+      once: true,
+    });
+    return;
+  }
   if (a === "resume") return resumeRound();
   if (a === "explain" || a === "similar") {
     const q =
@@ -679,6 +768,8 @@ document.addEventListener("click", (e) => {
   if (a.startsWith("sync-")) return sync(a);
   if (a === "close") modal.close();
   if (a === "practice" || a === "progress") {
+    historyLimit = undefined;
+    shown = 6;
     page = a;
     db.result = result = null;
     store();
