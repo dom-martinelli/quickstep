@@ -477,7 +477,6 @@ em,
   font-size: 12px;
 }
 .Mastered,
-.good,
 .yes.yes,
 .selected.selected {
   color: #09603d;
@@ -593,6 +592,13 @@ em,
   border-radius: 15px;
   padding: 18px;
   margin-top: 16px;
+}
+.feedback.good, .previous {
+  background: transparent;
+  padding: 0;
+}
+.feedback.good > b {
+  color: var(--green);
 }
 .feedback svg {
   margin-right: 6px;
@@ -1034,10 +1040,12 @@ dialog:has(#transfer-status) .link {
   color: var(--green);
   box-shadow: 0 1px 4px #18272020;
 }
-.previous,
 #pad {
   background: #eff6f0;
   padding: 12px;
+}
+.previous,
+#pad {
   border-radius: 12px;
   font-size: 14px;
   margin: 12px 0;

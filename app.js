@@ -530,6 +530,7 @@ function tick() {
     document.querySelector(".track div").style.width =
       (100 * ms) / (1000 * s.limit) + "%";
 }
+let applyUpdate = () => {};
 function render(focus = false) {
   app.innerHTML =
     (volatile
@@ -562,6 +563,7 @@ function render(focus = false) {
       .querySelector("[data-a=next]")
       ?.scrollIntoView({ block: "nearest" });
   tick();
+  applyUpdate();
 }
 const sync = transfers({
   modal,
@@ -746,5 +748,37 @@ function openSharedExample() {
 }
 window.addEventListener("hashchange", openSharedExample);
 openSharedExample();
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const workers = navigator.serviceWorker;
+  let controller = workers.controller;
+  let pending = false;
+  applyUpdate = () => {
+    if (!pending || volatile || document.hidden || s || modal.open ||
+        result || page !== "practice") return;
+    pending = false;
+    location.reload();
+  };
+  function checkController() {
+    if (workers.controller && workers.controller !== controller) {
+      // The first installation claims an already current page.
+      pending = !!controller;
+      controller = workers.controller;
+    }
+    applyUpdate();
+  }
+  workers.addEventListener("controllerchange", checkController);
+  modal.addEventListener("close", applyUpdate);
+  workers.register("./sw.js", {updateViaCache: "none"}).then(registration => {
+    function checkForUpdate() {
+      if (document.hidden) return;
+      checkController();
+      if (navigator.onLine && !registration.installing)
+        registration.update().catch(() => {});
+    }
+    window.addEventListener("online", checkForUpdate);
+    window.addEventListener("pageshow", checkForUpdate);
+    document.addEventListener("visibilitychange", checkForUpdate);
+    setInterval(checkForUpdate, 15 * 60 * 1000);
+    checkForUpdate();
+  }).catch(() => {});
+}

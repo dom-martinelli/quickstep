@@ -1,5 +1,5 @@
 const prefix = "quickstep:" + self.registration.scope + ":";
-const version = prefix + "7";
+const version = prefix + "8";
 const assets = [
   "./",
   "./index.html",
@@ -33,7 +33,8 @@ self.addEventListener("install", (e) =>
         cache.addAll(
           assets.map((path) => new Request(path, { cache: "reload" })),
         ),
-      ),
+      )
+      .then(() => self.skipWaiting()),
   ),
 );
 self.addEventListener("activate", (e) =>

@@ -26,7 +26,7 @@ Open [the local site](http://127.0.0.1:8080/) in a browser. JavaScript modules r
 2. Upload the **contents** of the site folder at the root of the main branch. Keep index.html, app.webmanifest, sw.js, the scripts, vendor directory, CSS, icons, illustration, font and license together. No build step is needed.
 3. In the repository, go to **Settings → Pages → Deploy from a branch**. Select **main** and **/(root)** and save. Open the published HTTPS address once deployment finishes.
 4. In iPhone Safari, tap **Share → Add to Home Screen**. Enable **Open as Web App** if offered. Launch the icon online once so the service worker can save all assets. Close the app, enable airplane mode and reopen it to check the offline cache.
-5. When changing assets, increment the version in sw.js before deploying. Close existing tabs and reopen the site online to activate the updated cache.
+5. When changing assets, increment the version in sw.js before deploying. Quickstep checks for releases on launch, when returning to the app or reconnecting, and every 15 minutes while visible. A release activates after all offline files download. Open sessions refresh automatically on the practice home screen, once the round, results and dialogs are closed. Updates replace only the app cache and leave local progress intact.
 
 All paths are relative so a project subdirectory works. Plain HTTP on a Wi-Fi IP is for online preview. Offline installation requires HTTPS or a localhost development origin.
 
