@@ -22,6 +22,8 @@ const categories = [
   "interpret",
   "perception",
   "algorithm",
+  "quick",
+  "odd",
 ];
 const modes = [
   "guided",
@@ -214,7 +216,7 @@ function unpack(data) {
     );
     if (item.length === 15) {
       const maxVariant = [
-        2, 2, 3, 2, 2, 3, 2, 2, 2, 2, 2, 8, 3, 3, 3, 5, 3, 3, 2, 3, 2,
+        2, 2, 3, 2, 2, 3, 2, 2, 2, 2, 2, 8, 3, 3, 3, 5, 3, 3, 2, 3, 2, 5, 3,
       ][t];
       check(int(v, maxVariant));
     }

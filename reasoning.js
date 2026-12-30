@@ -9,6 +9,8 @@ export const extra = {
   interpret: "Charts & sufficiency",
   perception: "Perceptual speed",
   algorithm: "Algorithms",
+  quick: "Short word problems",
+  odd: "Odd one out",
 };
 const range = (n) => Array.from({ length: n }, (_, i) => i),
   r = (n) => Math.floor(random() * n),
@@ -607,7 +609,115 @@ function algorithm(v, d) {
     "Follow data dependencies. Initialize once, visit each item, test it, accumulate matches and return after the loop.",
   );
 }
+function quick(v, d) {
+  const a = 2 + r(5 + d),
+    b = 3 + r(4 + 2 * d),
+    c = 1 + r(a - 1);
+  const solve = (prompt, answer, tip, path) =>
+    number(prompt, answer, tip, { path });
+  switch (v) {
+    case 0: {
+      const n = a + 1 + r(4);
+      return solve(
+        `${a} pens cost $${a * b}. At the same price per pen, what do ${n} pens cost in dollars?`,
+        n * b,
+        "Find the cost of one pen first, then scale up.",
+        [`$${a * b} ÷ ${a}`, `$${b} each`, `${n} × $${b}`, `$${n * b}`],
+      );
+    }
+    case 1: {
+      const paid = 10 * Math.ceil((a * b + c) / 10);
+      return solve(
+        `You pay $${paid} for ${a} tickets at $${b} each. How many dollars do you get back?`,
+        paid - a * b,
+        "Multiply to find the cost, then count up to the amount paid.",
+        [
+          `${a} × $${b}`,
+          `$${a * b}`,
+          `$${paid} − $${a * b}`,
+          `$${paid - a * b}`,
+        ],
+      );
+    }
+    case 2: {
+      const n = a * b + c;
+      return solve(
+        `Each box holds ${a} mugs. How many boxes are needed to pack ${n} mugs?`,
+        b + 1,
+        "Even one leftover mug needs another box.",
+        [`${n} mugs`, `${b} full boxes`, `${c} left`, `${b + 1} boxes`],
+      );
+    }
+    case 3: {
+      const start = 60 - 5 * a,
+        end = 5 * b;
+      return solve(
+        `A meeting starts at 9:${start} and ends at 10:${end}. How many minutes does it last?`,
+        5 * a + end,
+        "Count up to the next hour, then add the minutes past it.",
+        [`${5 * a} min to 10`, `+ ${end} min`, `${5 * a + end} min`],
+      );
+    }
+    case 4:
+      return solve(
+        `${a + b} people swim, ${b + c} cycle and ${c} do both. How many do at least one?`,
+        a + 2 * b,
+        "Add the groups and subtract the overlap once.",
+        [
+          `${a + b} + ${b + c}`,
+          `${a + 2 * b + c} entries`,
+          `− ${c} duplicates`,
+          a + 2 * b,
+        ],
+      );
+    default:
+      return solve(
+        `${a} identical printers finish a batch in ${2 * b} minutes. How many minutes would ${2 * a} printers need at the same rate?`,
+        b,
+        "For fixed work, doubling the number of printers halves the time.",
+        [`${a} → ${2 * a} printers`, `${2 * b} ÷ 2`, `${b} min`],
+      );
+  }
+}
+function odd(v, d) {
+  const k = 3 + r(4 + d);
+  const [rule, passes, show] = [
+    [
+      "perfect squares",
+      (n) => Number.isInteger(Math.sqrt(n)),
+      (n) =>
+        Number.isInteger(Math.sqrt(n)) ? Math.sqrt(n) + "²" : "not square",
+    ],
+    [`multiples of ${k}`, (n) => n % k === 0, (n) => `remainder ${n % k}`],
+    [
+      "numbers with identical first and last digits",
+      (n) => String(n)[0] === String(n).at(-1),
+      (n) => String(n)[0] + " … " + String(n).at(-1),
+    ],
+    [
+      `numbers whose digits add to ${k + 4}`,
+      (n) => Math.floor(n / 10) + (n % 10) === k + 4,
+      (n) =>
+        `${Math.floor(n / 10)} + ${n % 10} = ${Math.floor(n / 10) + (n % 10)}`,
+    ],
+  ][v];
+  const pool =
+    v === 2 ? range(90).map((i) => 101 + i) : range(90).map((i) => 10 + i);
+  const options = [
+    ...shuffle(pool.filter(passes)).slice(0, 3),
+    pick(pool.filter((n) => !passes(n))),
+  ];
+  return choice(
+    `Odd one out · Three are ${rule}. Which one is different?`,
+    options,
+    (n) => !passes(n),
+    `Check each number against the same rule. Only ${options[3]} falls outside the group.`,
+    { checks: options.map((n) => [n, show(n)]) },
+  );
+}
 export const counts = {
+  quick: 6,
+  odd: 4,
   series: 4,
   deduction: 4,
   constraints: 4,
@@ -629,6 +739,8 @@ export function reasoning(topic, d, v = r(counts[topic])) {
     interpret,
     perception,
     algorithm,
+    quick,
+    odd,
   }[topic](v, d);
   return { ...q, topic, variant: v };
 }

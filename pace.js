@@ -6,6 +6,8 @@ import { quant } from "./engine.js";
 // [minimum, initial] in seconds, already inclusive of time and a half.
 const ranges = {
   math: [18, 18],
+  quick: [18, 25],
+  odd: [12, 18],
   speed: [90, 120],
   workers: [75, 105],
   work: [120, 150],

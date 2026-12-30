@@ -364,6 +364,23 @@ function riddles(q) {
 export function frames(q) {
   const { topic: t, variant: v, prompt, tip, answer } = q;
   const [a, b, c, d] = nums(prompt);
+  if (t === "quick")
+    return [note("Work through the quantities", flow(q.path), tip)];
+  if (t === "odd")
+    return [
+      note(
+        "Test the rule",
+        q.options
+          .map((n) =>
+            flow(
+              [n, q.checks.find(([value]) => value === n)[1]],
+              n === answer ? 1 : -1,
+            ),
+          )
+          .join(""),
+        tip,
+      ),
+    ];
   if (t === "speed")
     return prompt.startsWith("A courier") ? journey(q) : cycle(q);
   if (q.steps) return numbers(q);

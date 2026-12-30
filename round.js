@@ -9,6 +9,28 @@ export function make(t, seed, d, v, mc = false) {
     extra[t] ? reasoning(t, d, v) : generate(t, v, mc, t === "code" ? v : 0, d),
   );
 }
+// Generate once so skipping, reloading and revisiting preserve the same ten problems.
+export function rapidDeck(difficulty = 1) {
+  const d = Math.min(difficulty, 1);
+  const sample = (topic, n, variants) =>
+    shuffle(variants)
+      .slice(0, n)
+      .map((v) => [topic, v]);
+  return shuffle([
+    ...sample("quick", 3, [0, 1, 2, 3, 4, 5]),
+    ...sample("odd", 2, [0, 1, 2, 3]),
+    ...sample("math", 3, [0, 1, 2, 3]),
+    ...sample("series", 1, [0, 1, 2, 3]),
+    ...sample("perception", 1, [0, 1, 2]),
+  ]).map(([topic, variant], index) => {
+    const seed = Math.floor(Math.random() * 2 ** 32);
+    const q = make(topic, seed, d, variant);
+    return {
+      number: index + 1,
+      q: { ...q, seed, difficulty: d, mc: !!q.options, retryMode: "rapid" },
+    };
+  });
+}
 export function queue(db) {
   const seen = new Set(),
     list = [],
@@ -35,7 +57,9 @@ export function draw(db, s) {
     seed = Math.floor(Math.random() * 4294967296);
   const old = m === "mistakes" ? s.retry[s.rows.length] : null;
   let d = old?.difficulty ?? (m === "puzzles" ? 2 : (db.difficulty ?? 1));
-  const reasoningTopics = Object.keys(extra);
+  const reasoningTopics = Object.keys(extra).filter(
+    (t) => !["quick", "odd"].includes(t),
+  );
   const pool =
     m === "words"
       ? ["verbal", "deduction", "constraints"]
@@ -55,6 +79,7 @@ export function draw(db, s) {
   ].includes(m)
     ? db.focus
     : "auto";
+  if (m === "mixed" && ["quick", "odd"].includes(focus)) pool.push(focus);
   let t =
     old?.topic ??
     (m === "code"
@@ -111,6 +136,8 @@ export function draw(db, s) {
 
 // Ignore shuffled answer choices when deciding whether the problem is new.
 export function problemKey(q) {
+  if (q.topic === "odd")
+    return JSON.stringify([q.prompt, [...q.options].sort()]);
   // Changing only the names or sufficiency statements can leave the numbers unchanged.
   if (
     (q.topic === "interpret" && q.variant === 1) ||

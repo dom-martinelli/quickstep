@@ -14,6 +14,7 @@ import {
   levels,
   queue,
   draw,
+  rapidDeck,
   similar,
   problemKey,
   clockModes,
@@ -35,7 +36,10 @@ const modes = {
   arithmetic: ["Arithmetic", "Sharpen your mental math."],
   assessment: ["Assessment", "Test yourself with or without a timer."],
   code: ["Fictional programming", "Learn a new set of coding rules."],
-  rapid: ["Rapid fire", "Quick calculations, matching and patterns."],
+  rapid: [
+    "Rapid fire",
+    "10 questions including word problems and odd one out.",
+  ],
   words: ["Verbal & logic", "Focused verbal and logical reasoning."],
   puzzles: ["Challenge", "Untimed advanced reasoning puzzles."],
   numeric: ["Numeric only", "Solve without answer choices."],
@@ -194,7 +198,7 @@ function settings() {
    <label class="row line">Ask for confidence<input type="checkbox" id="ratings" ${db.ratings ? "checked" : ""}></label>
    <p>Optionally rate each answer before submitting.</p>
    <label class="row line">Questions per round<select id="length">${[5, 10, 20].map((n) => `<option ${n === (db.length || 10) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-   <p>Assessment uses 10 questions. Timed drills have fixed lengths. Recognition and arithmetic drills use the original math bank.</p>
+   <p>Assessment and Rapid fire use 10 questions. Timed drills have fixed lengths. Recognition and arithmetic drills use the original math bank.</p>
    ${button("sync-home", "Sync progress " + i("right"), "choice")}<h3>On this device</h3><p>Progress saves in this browser. Clearing website data removes it. For offline practice, open the HTTPS site in Safari, choose Share, then Add to Home Screen. Open it once online before going offline.</p>
    ${button("reset", "Reset progress", "link danger")}`,
   );
@@ -237,11 +241,16 @@ function begin(m, limit = 0, level = null) {
       "Review mistakes",
       "<p>No outstanding mistakes in recent practice.</p>",
     );
+  const deck = m === "rapid" ? rapidDeck(db.difficulty) : null;
   s = db.s = {
+    deck,
     retry,
     extraTime: db.extraTime,
     mode: m,
-    n: retry?.length || (m === "assessment" ? 10 : db.length || 10),
+    n:
+      deck?.length ||
+      retry?.length ||
+      (m === "assessment" ? 10 : db.length || 10),
     level,
     deadline: limit ? Date.now() + limit * 1000 : null,
     limit,
@@ -301,6 +310,8 @@ function next(q) {
   const m = s.mode,
     focus = ["guided", "recognition", "mixed"].includes(m) ? db.focus : "auto";
   const history = db.history;
+  const card = s.deck?.[0];
+  if (card) q = card.q;
   if (!q) {
     for (let j = 0; j < 8; j++) {
       q = draw(db, s);
@@ -341,9 +352,23 @@ function next(q) {
     elapsed: 0,
     feedback: null,
     draft: "",
+    ...card?.saved,
   });
+  if (card) delete card.saved;
   store();
   render(true);
+}
+function skipRapid() {
+  if (!s?.deck || s.deck.length < 2 || expired()) return;
+  const card = s.deck.shift();
+  card.saved = {
+    draft: s.draft,
+    conf: s.conf,
+    pad: s.pad,
+    elapsed: s.elapsed + Math.max(0, Date.now() - s.at),
+  };
+  s.deck.push(card);
+  next();
 }
 function table(q) {
   return !q.table
@@ -394,7 +419,7 @@ function practice() {
    }
    ${m === "sprint" && best != null ? `<div class="race">${stats(rows).correct > best ? "Ahead of your best!" : best + 1 - stats(rows).correct + " more correct to beat " + best}</div>` : ""}
    ${s.previous ? `<div class="previous">${s.previous}${s.review.length ? actions("previous") : ""}</div>` : ""}
-   <section class="panel question"><div class="eyebrow">${sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
+   <section class="panel question"><div class="eyebrow">${s.deck ? "Question " + s.deck[0].number + " of 10 · " + rows.length + " answered" : sprint ? stats(rows).correct + " correct" : m === "assessment" ? "Question " + num + " of " + s.n : label}</div>
    ${prompt(q)}
    ${!f ? padHTML : ""}
    ${parts.length > 1 ? `<div class="steps">Step ${step + 1} of ${parts.length}</div>` : ""}
@@ -417,7 +442,7 @@ function practice() {
          ? ""
          : `
     <form><div class="input"><input aria-label="Answer" type="text" autocomplete="off" inputmode="decimal" placeholder="Your answer" id="answer" maxlength="26"><b>${part.unit || ""}</b>${["prob", "work"].includes(q.topic) ? button("slash", "/", "square", "Fraction bar") : ""}</div>
-    <small id="err" role="alert"></small><button class="primary" type="submit">${m === "assessment" || m === "sprint" ? "Submit" : "Check answer"} ${i("go")}</button></form>`
+    <small id="err" role="alert"></small><button class="primary" type="submit">${m === "assessment" || m === "sprint" || s.deck ? "Submit" : "Check answer"} ${i("go")}</button></form>`
    }
     ${
       f
@@ -429,6 +454,7 @@ function practice() {
       ${press("next", (!final ? "Next step" : s.drill ? back : rows.length >= s.n && !sprint ? "See results" : "Next question") + i("go"))}`
         : ""
     }
+    ${s.deck?.length > 1 ? button("skip-rapid", "Skip and return later", "link") : ""}
     </section></main>`;
 }
 function submit(value) {
@@ -472,7 +498,7 @@ function submit(value) {
       s.drill.count++;
       if (row.ok) s.drill.correct++;
     } else if (mode === "assessment" || clockModes.includes(mode))
-      s.review.push({ q, value, ok, timing });
+      s.review.push({ q, value, ok, timing, number: s.deck?.[0].number });
     append(db, row);
     db.run = row.ok ? db.run + 1 : 0;
     if (db.run > db.best) {
@@ -482,6 +508,10 @@ function submit(value) {
 
     if (mode === "code" && row.ok && q.level === db.level)
       db.level = Math.min(lessons.length - 1, db.level + 1);
+    if (s.deck) {
+      s.deck.shift();
+      return s.deck.length ? next() : finish();
+    }
     if (clockModes.includes(mode)) {
       s.previous =
         report(timing, true) +
@@ -502,6 +532,12 @@ function finish(round = s) {
     s.drill.origin = null;
     s.drill.id = round.review.length - 1;
   }
+  if (round.deck) {
+    for (const { q, number } of round.deck)
+      round.review.push({ q, number, unanswered: true });
+    round.review.sort((a, b) => a.number - b.number);
+    round.deck = [];
+  }
   result = round;
   const key = sprintKey(round.limit);
   if (round.mode === "sprint" && stats(round.rows).correct > (db[key] ?? 0)) {
@@ -515,13 +551,14 @@ function finish(round = s) {
 function summary() {
   const { rows, mode, review, record, sprintRecord } = result;
   const { correct } = stats(rows);
-  return `<main class="session"><div class="panel summary">${i("trophy")}<h1>${clockModes.includes(mode) ? correct + " correct" : mode === "assessment" ? correct + " / 10 correct" : "Round complete"}</h1>
+  const fixed = mode === "assessment" || !!result.deck;
+  return `<main class="session"><div class="panel summary">${i("trophy")}<h1>${fixed ? correct + " / 10 correct" : clockModes.includes(mode) ? correct + " correct" : "Round complete"}</h1>
     <p>${sprintRecord ? "New sprint record! " : record ? "New answer streak! " : ""}+${correct * 10} XP</p>
     ${scoreStats(rows)}${roundReport(rows)}${daily(db)}
-    ${mode === "assessment" && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
+    ${fixed && rows.length < 10 ? "<p>Unanswered · " + (10 - rows.length) + " unanswered. Accuracy is for submitted answers.</p>" : ""}
     ${press("start:" + mode, "Practice again " + i("go"))}${button("practice", "Back to practice", "link")}
     </div>
-    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing }, j) => `<details class="panel"><summary>${j + 1}. ${ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${actions(j)}${report(timing)}${prompt(q)}<p>You answered ${value}. Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
+    ${review.length ? `<h2>Review answers</h2>${review.map(({ q, value, ok, timing, unanswered }, j) => `<details class="panel"><summary>${j + 1}. ${unanswered ? "Unanswered" : ok ? "Correct" : "Missed"} · ${topics[q.topic]}</summary>${actions(j)}${report(timing)}${prompt(q)}${q.topic === "odd" ? `<p>${q.options.join(" · ")}</p>` : ""}<p>${unanswered ? "" : "You answered " + value + ". "}Correct answer · ${answerText(q)}</p><p>${solution(q)}</p>${venn(q)}<b>${q.tip}</b></details>`).join("")}` : ""}
    </main>`;
 }
 function expired() {
@@ -721,6 +758,7 @@ document.addEventListener("click", (e) => {
     input.focus();
     input.oninput();
   }
+  if (a === "skip-rapid") return skipRapid();
   if (a === "option" && s && !s.feedback) submit(s.parts[s.step].options[+v]);
   if (a === "next" && s?.feedback) {
     if (s.drill && s.step === s.parts.length - 1) return resumeRound();
